@@ -159,3 +159,92 @@ func TestNormalizedEdgeCases(t *testing.T) {
 		})
 	}
 }
+
+func TestSlerpShortestPathAndAntipodal(t *testing.T) {
+	// Antipodal quaternions represent the identical rotation; Slerp must remain unit length and finite.
+	q := FromAxisAngle(&vec3.UnitZ, math.Pi/4)
+	negQ := q.Negated()
+	expectedVec := q.RotatedVec3(&vec3.UnitX)
+	for _, ratio := range []float64{0, 0.25, 0.5, 0.75, 1} {
+		got := Slerp(&q, &negQ, ratio)
+		if math.IsNaN(got[0]) || math.IsNaN(got[1]) || math.IsNaN(got[2]) || math.IsNaN(got[3]) {
+			t.Fatalf("Slerp(q, -q, %v) returned NaN: %v", ratio, got)
+		}
+		if !got.IsUnitQuat(0.00001) {
+			t.Fatalf("Slerp(q, -q, %v) = %v is not a unit quaternion (norm=%v)", ratio, got, got.Norm())
+		}
+		rotVec := got.RotatedVec3(&vec3.UnitX)
+		if !rotVec.PracticallyEquals(&expectedVec, 0.00001) {
+			t.Errorf("Slerp(q, -q, %v) rotated UnitX to %v, want %v", ratio, rotVec, expectedVec)
+		}
+	}
+
+	// Opposite-hemisphere pair (dot < 0, outside linear threshold): must take the short 60 deg arc, not 300 deg.
+	q1 := FromAxisAngle(&vec3.UnitZ, 0)
+	q2Pos := FromAxisAngle(&vec3.UnitZ, math.Pi/3)
+	q2 := q2Pos.Negated()
+	mid := Slerp(&q1, &q2, 0.5)
+	if !mid.IsUnitQuat(0.00001) {
+		t.Fatalf("Slerp shortest-path midpoint is not unit length: %v", mid)
+	}
+	wantMidQ := FromAxisAngle(&vec3.UnitZ, math.Pi/6)
+	wantMid := wantMidQ.RotatedVec3(&vec3.UnitX)
+	gotMid := mid.RotatedVec3(&vec3.UnitX)
+	if !gotMid.PracticallyEquals(&wantMid, 0.00001) {
+		t.Errorf("Slerp took long arc: rotated UnitX = %v, want %v (30 deg)", gotMid, wantMid)
+	}
+
+	// Nearly antipodal pair (dot < -0.9995, inside linear threshold): must not cancel toward zero.
+	qNearPos := FromAxisAngle(&vec3.UnitZ, 0.01)
+	qNear := qNearPos.Negated()
+	nearMid := Slerp(&q1, &qNear, 0.5)
+	if !nearMid.IsUnitQuat(0.00001) {
+		t.Fatalf("Slerp nearly-antipodal midpoint is not unit length: %v (norm=%v)", nearMid, nearMid.Norm())
+	}
+	wantNearQ := FromAxisAngle(&vec3.UnitZ, 0.005)
+	wantNear := wantNearQ.RotatedVec3(&vec3.UnitX)
+	gotNear := nearMid.RotatedVec3(&vec3.UnitX)
+	if !gotNear.PracticallyEquals(&wantNear, 0.00001) {
+		t.Errorf("Slerp nearly-antipodal rotated UnitX = %v, want %v", gotNear, wantNear)
+	}
+}
+
+func TestSlerpEndpoints(t *testing.T) {
+	// Slerp(a, b, 0) must return a and Slerp(a, b, 1) must return b,
+	// except when dot(a, b) < 0: then Slerp takes the shortest arc
+	// towards -b and returns -b at t=1 (the same rotation as b).
+	// The cases cover both the slerp branch and the linear branch
+	// used for nearly parallel quaternions (|dot| > 0.9995).
+	a := Ident
+	far := FromAxisAngle(&vec3.UnitZ, math.Pi/3)
+	near := FromAxisAngle(&vec3.UnitZ, 0.01)
+	tests := []struct {
+		name  string
+		b     T
+		wantB T // expected result at t=1
+	}{
+		{name: "positive dot, slerp branch", b: far, wantB: far},
+		{name: "positive dot, linear branch", b: near, wantB: near},
+		{name: "negative dot, slerp branch", b: far.Negated(), wantB: far},
+		{name: "negative dot, linear branch", b: near.Negated(), wantB: near},
+	}
+	const tolerance = 0.0001
+	equal := func(x, y T) bool {
+		for i := range x {
+			if math.Abs(x[i]-y[i]) > tolerance {
+				return false
+			}
+		}
+		return true
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Slerp(&a, &tt.b, 0); !equal(got, a) {
+				t.Errorf("Slerp(a, b, 0) = %v, want a = %v", got, a)
+			}
+			if got := Slerp(&a, &tt.b, 1); !equal(got, tt.wantB) {
+				t.Errorf("Slerp(a, b, 1) = %v, want %v (b = %v)", got, tt.wantB, tt.b)
+			}
+		})
+	}
+}

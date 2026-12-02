@@ -231,7 +231,8 @@ rotated := q.RotatedVec3(&v)  // Copy
 // Combine rotations (order matters!)
 q3 := quaternion.Mul(&q1, &q2)  // Apply q2 first, then q1
 
-// Smooth interpolation
+// Smooth interpolation along the shortest arc
+// (at t=1 the result may be -end, which is the same rotation as end)
 halfway := quaternion.Slerp(&start, &end, 0.5)
 
 // Convert to matrix

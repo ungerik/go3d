@@ -279,20 +279,35 @@ func Mul4(a, b, c, d *T) T {
 	return Mul(&q, d)
 }
 
-// Slerp returns the spherical linear interpolation quaternion between a and b at t (0,1).
+// Slerp returns the spherical linear interpolation quaternion between a and b at t in [0,1].
+//
+// Slerp always interpolates along the shortest arc. If the dot product of a and b
+// is negative, it interpolates towards -b instead of b. -b represents the same
+// rotation as b, but every component has the opposite sign, so in that case
+// Slerp(a, b, 1) returns -b, not b. Compare the result with b as a rotation
+// (for example by rotating a vector with both), not component by component.
+//
 // See http://en.wikipedia.org/wiki/Slerp
 func Slerp(a, b *T, t float64) T {
 	dot := a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]
 
+	// If the dot product is negative, negate b so interpolation takes the shortest path
+	// and antipodal quaternions (q and -q) do not cancel to zero.
+	bVal := *b
+	if dot < 0 {
+		dot = -dot
+		bVal = T{-b[0], -b[1], -b[2], -b[3]}
+	}
+
 	// If quaternions are very close, use linear interpolation to avoid division by zero
 	const threshold = 0.9995
-	if math.Abs(dot) > threshold {
+	if dot > threshold {
 		// Linear interpolation for close quaternions
 		q := T{
-			a[0]*(1-t) + b[0]*t,
-			a[1]*(1-t) + b[1]*t,
-			a[2]*(1-t) + b[2]*t,
-			a[3]*(1-t) + b[3]*t,
+			a[0]*(1-t) + bVal[0]*t,
+			a[1]*(1-t) + bVal[1]*t,
+			a[2]*(1-t) + bVal[2]*t,
+			a[3]*(1-t) + bVal[3]*t,
 		}
 		return q.Normalized()
 	}
@@ -305,10 +320,10 @@ func Slerp(a, b *T, t float64) T {
 	t2 := math.Sin(d*t) * ooSinD
 
 	q := T{
-		a[0]*t1 + b[0]*t2,
-		a[1]*t1 + b[1]*t2,
-		a[2]*t1 + b[2]*t2,
-		a[3]*t1 + b[3]*t2,
+		a[0]*t1 + bVal[0]*t2,
+		a[1]*t1 + bVal[1]*t2,
+		a[2]*t1 + bVal[2]*t2,
+		a[3]*t1 + bVal[3]*t2,
 	}
 
 	return q.Normalized()
