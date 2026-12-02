@@ -208,3 +208,43 @@ func TestSlerpShortestPathAndAntipodal(t *testing.T) {
 		t.Errorf("Slerp nearly-antipodal rotated UnitX = %v, want %v", gotNear, wantNear)
 	}
 }
+
+func TestSlerpEndpoints(t *testing.T) {
+	// Slerp(a, b, 0) must return a and Slerp(a, b, 1) must return b,
+	// except when dot(a, b) < 0: then Slerp takes the shortest arc
+	// towards -b and returns -b at t=1 (the same rotation as b).
+	// The cases cover both the slerp branch and the linear branch
+	// used for nearly parallel quaternions (|dot| > 0.9995).
+	a := Ident
+	far := FromAxisAngle(&vec3.UnitZ, math.Pi/3)
+	near := FromAxisAngle(&vec3.UnitZ, 0.01)
+	tests := []struct {
+		name  string
+		b     T
+		wantB T // expected result at t=1
+	}{
+		{name: "positive dot, slerp branch", b: far, wantB: far},
+		{name: "positive dot, linear branch", b: near, wantB: near},
+		{name: "negative dot, slerp branch", b: far.Negated(), wantB: far},
+		{name: "negative dot, linear branch", b: near.Negated(), wantB: near},
+	}
+	const tolerance = 0.0001
+	equal := func(x, y T) bool {
+		for i := range x {
+			if math.Abs(x[i]-y[i]) > tolerance {
+				return false
+			}
+		}
+		return true
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Slerp(&a, &tt.b, 0); !equal(got, a) {
+				t.Errorf("Slerp(a, b, 0) = %v, want a = %v", got, a)
+			}
+			if got := Slerp(&a, &tt.b, 1); !equal(got, tt.wantB) {
+				t.Errorf("Slerp(a, b, 1) = %v, want %v (b = %v)", got, tt.wantB, tt.b)
+			}
+		})
+	}
+}

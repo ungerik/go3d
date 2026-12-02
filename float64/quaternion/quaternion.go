@@ -279,7 +279,14 @@ func Mul4(a, b, c, d *T) T {
 	return Mul(&q, d)
 }
 
-// Slerp returns the spherical linear interpolation quaternion between a and b at t (0,1).
+// Slerp returns the spherical linear interpolation quaternion between a and b at t in [0,1].
+//
+// Slerp always interpolates along the shortest arc. If the dot product of a and b
+// is negative, it interpolates towards -b instead of b. -b represents the same
+// rotation as b, but every component has the opposite sign, so in that case
+// Slerp(a, b, 1) returns -b, not b. Compare the result with b as a rotation
+// (for example by rotating a vector with both), not component by component.
+//
 // See http://en.wikipedia.org/wiki/Slerp
 func Slerp(a, b *T, t float64) T {
 	dot := a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]
