@@ -125,6 +125,19 @@ func TestFromAxisAngle(t *testing.T) {
 	}
 }
 
+func TestAxisAngle(t *testing.T) {
+	want := vec3.T{1, 2, -2}
+	want.Normalize()
+
+	for _, wantAngle := range []float32{math.Pi / 4, math.Pi / 2, math.Pi, 3 * math.Pi / 2} {
+		q := FromAxisAngle(&want, wantAngle)
+		axis, angle := q.AxisAngle()
+		if !axis.PracticallyEquals(&want, 0.001) || math.Abs(angle-wantAngle) > 0.001 {
+			t.Errorf("AxisAngle() = %v, %v, want %v, %v", axis, angle, want, wantAngle)
+		}
+	}
+}
+
 func TestFromXYZAxisAngle(t *testing.T) {
 	angle := float32(math.Pi / 3) // 60 degrees
 
