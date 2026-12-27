@@ -143,6 +143,45 @@ func TestInvert_nok_2(t *testing.T) {
 	}
 }
 
+func TestMulVec2(t *testing.T) {
+	mat := T{
+		vec2.T{1, 2},
+		vec2.T{3, 4},
+	}
+	v := vec2.T{5, 6}
+	expected := vec2.T{1*5 + 3*6, 2*5 + 4*6}
+
+	if result := mat.MulVec2(&v); result != expected {
+		t.Errorf("MulVec2: expected %v, got %v", expected, result)
+	}
+
+	mat.TransformVec2(&v)
+	if v != expected {
+		t.Errorf("TransformVec2: expected %v, got %v", expected, v)
+	}
+}
+
+func TestAssignMul(t *testing.T) {
+	a := T{
+		vec2.T{1, 2},
+		vec2.T{3, 4},
+	}
+	b := T{
+		vec2.T{5, 6},
+		vec2.T{7, 8},
+	}
+	expected := T{
+		vec2.T{1*5 + 3*6, 2*5 + 4*6},
+		vec2.T{1*7 + 3*8, 2*7 + 4*8},
+	}
+
+	var result T
+	result.AssignMul(&a, &b)
+	if result != expected {
+		t.Errorf("AssignMul: expected %v, got %v", expected, result)
+	}
+}
+
 func TestIsZeroEps(t *testing.T) {
 	tests := []struct {
 		name    string
