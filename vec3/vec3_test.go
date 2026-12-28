@@ -497,3 +497,19 @@ func TestAnglesOfExtremeLengths(t *testing.T) {
 		}
 	}
 }
+
+// TestAnglesOfLongAndShortVectors checks a pair where only
+// the squared length of the short vector is out of range.
+func TestAnglesOfLongAndShortVectors(t *testing.T) {
+	const eps = 1e-6
+	long, short := T{1e19, 0, 0}, T{1e-23, 1e-23, 0}
+	if got := Sinus(&long, &short); !PracticallyEquals(got, math.Sqrt2/2, eps) {
+		t.Errorf("Sinus = %v, want %v", got, math.Sqrt2/2)
+	}
+	if got := Cosine(&short, &long); !PracticallyEquals(got, math.Sqrt2/2, eps) {
+		t.Errorf("Cosine = %v, want %v", got, math.Sqrt2/2)
+	}
+	if got := Angle(&long, &short); !PracticallyEquals(got, math.Pi/4, eps) {
+		t.Errorf("Angle = %v, want %v", got, math.Pi/4)
+	}
+}

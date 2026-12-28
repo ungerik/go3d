@@ -90,16 +90,27 @@ func Length(p0, p1, p2 *vec2.T, t float64) float64 {
 	if t <= 0 {
 		return 0
 	}
-	// The derivative of the spline is B'(u) = 2*u*d + e
-	d := vec2.T{p0[0] - 2*p1[0] + p2[0], p0[1] - 2*p1[1] + p2[1]}
-	e := vec2.T{2 * (p1[0] - p0[0]), 2 * (p1[1] - p0[1])}
+	// For v from 0 to 1, the derivative of the spline is B'(t*v) = 2*(d*v + e).
+	// This order of subtractions is exact for points close to each other.
+	e := vec2.Sub(p1, p0)
+	d := vec2.Sub(p2, p1)
+	d.Sub(&e).Scale(t)
 
-	// The squared speed is ||B'(u)||^2 = a*u*u + b*u + c
-	a := 4 * d.LengthSqr()
-	b := 4 * vec2.Dot(&d, &e)
+	// Divide by the largest component to keep the squares in range
+	scale := max(math.Abs(d[0]), math.Abs(d[1]), math.Abs(e[0]), math.Abs(e[1]))
+	if scale == 0 {
+		return 0
+	}
+	d = vec2.T{d[0] / scale, d[1] / scale}
+	e = vec2.T{e[0] / scale, e[1] / scale}
+
+	// ||d*v + e||^2 = a*v*v + 2*b*v + c
+	a := d.LengthSqr()
+	b := vec2.Dot(&d, &e)
 	c := e.LengthSqr()
 
-	if a*t*t <= 0.01*c {
+	var integral float64 // of ||d*v + e|| for v from 0 to 1
+	if a <= 0.01*c {
 		// The speed is constant or changes only slightly.
 		// The closed form below would subtract almost equal numbers,
 		// but the speed is so smooth that 5-point Gauss-Legendre
@@ -109,28 +120,28 @@ func Length(p0, p1, p2 *vec2.T, t float64) float64 {
 			node2, weight2 = 0.9061798459386640, 0.2369268850561891
 			weight0        = 0.5688888888888889
 		)
-		halfT := 0.5 * t
 		speed := func(node float64) float64 {
-			u := halfT * (1 + node)
-			return math.Sqrt((a*u+b)*u + c)
+			v := 0.5 * (1 + node)
+			return math.Sqrt((a*v+2*b)*v + c)
 		}
-		return halfT * (weight0*speed(0) +
+		integral = 0.5 * (weight0*speed(0) +
 			weight1*(speed(-node1)+speed(node1)) +
 			weight2*(speed(-node2)+speed(node2)))
-	}
-
-	// With the parameter u0 of the slowest point,
-	// the speed is sqrt(a) * sqrt((u-u0)^2 + k*k).
-	// k is 0 if the control points are collinear.
-	// The cross product gives k without the cancellation of 4*a*c - b*b.
-	u0 := -b / (2 * a)
-	k := 2 * math.Abs(vec2.Cross(&d, &e)) / a
-	integral := func(x float64) float64 {
-		sum := x * math.Sqrt(x*x+k*k)
-		if k*k > 0 {
-			sum += k * k * math.Asinh(x/k)
+	} else {
+		// With the parameter v0 of the slowest point,
+		// ||d*v + e|| = sqrt(a) * sqrt((v-v0)^2 + k*k).
+		// k is 0 if the control points are collinear.
+		// The cross product gives k without the cancellation of a*c - b*b.
+		v0 := -b / a
+		k := math.Abs(vec2.Cross(&d, &e)) / a
+		antiderivative := func(x float64) float64 {
+			sum := x * math.Sqrt(x*x+k*k)
+			if k*k > 0 {
+				sum += k * k * math.Asinh(x/k)
+			}
+			return 0.5 * sum
 		}
-		return 0.5 * sum
+		integral = math.Sqrt(a) * (antiderivative(1-v0) - antiderivative(-v0))
 	}
-	return math.Sqrt(a) * (integral(t-u0) - integral(-u0))
+	return t * (2 * scale * integral)
 }

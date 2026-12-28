@@ -152,19 +152,46 @@ func TestLengthMatchesQuadrature(t *testing.T) {
 }
 
 // integratedLength integrates the speed of the curve
-// from 0 to end in float64 with the midpoint rule.
+// from 0 to end with the midpoint rule.
 func integratedLength(curve *T, end float64) float64 {
 	const steps = 20_000
 	var d0, d1 [2]float64
 	for i := range d0 {
-		p0, p1, p2 := float64(curve.P0[i]), float64(curve.P1[i]), float64(curve.P2[i])
+		p0, p1, p2 := curve.P0[i], curve.P1[i], curve.P2[i]
 		d0[i] = 2 * (p1 - p0)
 		d1[i] = 2 * (p2 - p1)
 	}
 	var sum float64
 	for i := range steps {
-		u := float64(end) * (float64(i) + 0.5) / steps
+		u := end * (float64(i) + 0.5) / steps
 		sum += math.Hypot(d0[0]+(d1[0]-d0[0])*u, d0[1]+(d1[1]-d0[1])*u)
 	}
-	return float64(sum * float64(end) / steps)
+	return sum * end / steps
+}
+
+func TestLengthExtremeScales(t *testing.T) {
+	const tiny = math.SmallestNonzeroFloat64
+	for _, test := range []struct {
+		name      string
+		curve     T
+		end, want float64
+	}{
+		{"tiny curve starting with zero speed", T{vec2.T{0, 0}, vec2.T{0, 0}, vec2.T{1e-150, 0}}, 1e-13, 1e-176},
+		{"smallest parameter", T{vec2.T{0, 0}, vec2.T{1e150, 0}, vec2.T{2e150, 0}}, tiny, tiny * 2e150},
+		{"close points far from the origin", T{vec2.T{0.9999999999999777, 0}, vec2.T{1, 0}, vec2.T{1.0000000000000224, 0}}, 1, 4.474198789239381e-14},
+		{"single point", T{vec2.T{3, 4}, vec2.T{3, 4}, vec2.T{3, 4}}, 1, 0},
+	} {
+		if got := test.curve.Length(test.end); !(math.Abs(got-test.want) <= 1e-12*test.want) {
+			t.Errorf("%s: Length(%v) = %v, want %v", test.name, test.end, got, test.want)
+		}
+	}
+
+	curve := T{vec2.T{0, 0}, vec2.T{1, 2}, vec2.T{3, 0}}
+	want := curve.Length(1)
+	for _, scale := range []float64{1e-300, 1e-160, 1e160, 1e300} {
+		scaled := T{curve.P0.Scaled(scale), curve.P1.Scaled(scale), curve.P2.Scaled(scale)}
+		if got := scaled.Length(1) / scale; !(math.Abs(got-want) <= 1e-12*want) {
+			t.Errorf("curve scaled by %v: Length(1) = %v, want %v", scale, got, want)
+		}
+	}
 }

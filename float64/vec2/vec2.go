@@ -257,25 +257,24 @@ func (vec *T) Rotate90DegRight() *T {
 	return vec
 }
 
-// dividedByMaxAbs returns the vector divided by its largest absolute component,
-// so that squares of the result can't overflow. A zero vector is returned unchanged.
-func (vec *T) dividedByMaxAbs() T {
-	maxAbs := max(math.Abs(vec[0]), math.Abs(vec[1]))
-	if maxAbs == 0 {
-		return *vec
-	}
-	return T{vec[0] / maxAbs, vec[1] / maxAbs}
+// rescaled returns the vector multiplied by the power of two that brings
+// its largest absolute component into the range [0.5, 1), so that squares
+// can't overflow. A power of two adds no rounding errors.
+func (vec *T) rescaled() T {
+	_, exp := math.Frexp(max(math.Abs(vec[0]), math.Abs(vec[1])))
+	return T{math.Ldexp(vec[0], -exp), math.Ldexp(vec[1], -exp)}
 }
 
 // Sinus returns the signed sine of the angle from vector a to vector b (positive counter-clockwise).
 // The returned sine value is in the range -1.0 ≤ value ≤ 1.0.
 func Sinus(a, b *T) float64 {
-	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
-	if !(lenSqrProduct <= math.MaxFloat64) {
-		// The product overflowed to Inf, or is NaN because of Inf * 0.
-		// The angle does not depend on the lengths.
-		scaledA, scaledB := a.dividedByMaxAbs(), b.dividedByMaxAbs()
-		a, b = &scaledA, &scaledB
+	lenSqrA, lenSqrB := a.LengthSqr(), b.LengthSqr()
+	lenSqrProduct := lenSqrA * lenSqrB
+	if !(max(lenSqrA, lenSqrB) <= 1e280 && lenSqrProduct <= math.MaxFloat64) {
+		// A square or the product overflowed, or the square of a short vector
+		// can have underflowed. The angle does not depend on the lengths.
+		rescaledA, rescaledB := a.rescaled(), b.rescaled()
+		a, b = &rescaledA, &rescaledB
 		lenSqrProduct = a.LengthSqr() * b.LengthSqr()
 	}
 	if lenSqrProduct < 1e-20 {
@@ -295,12 +294,13 @@ func Sinus(a, b *T) float64 {
 // Cosine returns the cosine value of the angle between the two vectors.
 // The returned cosine value is in the range -1.0 ≤ value ≤ 1.0.
 func Cosine(a, b *T) float64 {
-	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
-	if !(lenSqrProduct <= math.MaxFloat64) {
-		// The product overflowed to Inf, or is NaN because of Inf * 0.
-		// The angle does not depend on the lengths.
-		scaledA, scaledB := a.dividedByMaxAbs(), b.dividedByMaxAbs()
-		a, b = &scaledA, &scaledB
+	lenSqrA, lenSqrB := a.LengthSqr(), b.LengthSqr()
+	lenSqrProduct := lenSqrA * lenSqrB
+	if !(max(lenSqrA, lenSqrB) <= 1e280 && lenSqrProduct <= math.MaxFloat64) {
+		// A square or the product overflowed, or the square of a short vector
+		// can have underflowed. The angle does not depend on the lengths.
+		rescaledA, rescaledB := a.rescaled(), b.rescaled()
+		a, b = &rescaledA, &rescaledB
 		lenSqrProduct = a.LengthSqr() * b.LengthSqr()
 	}
 	if lenSqrProduct < 1e-20 {

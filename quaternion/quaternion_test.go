@@ -858,3 +858,18 @@ func TestVec3DiffExtremeLengths(t *testing.T) {
 		}
 	}
 }
+
+// TestVec3DiffScalingKeepsPrecision checks that the result for almost
+// opposite vectors does not depend on their lengths.
+func TestVec3DiffScalingKeepsPrecision(t *testing.T) {
+	a, b := vec3.T{1, 0, 0}, vec3.T{-100, 0.14189, 0}
+	want := Vec3Diff(&a, &b)
+	for _, exp := range []int{-100, -40, 40, 100} {
+		scaledA := a.Scaled(math.Ldexp(1, exp))
+		for _, v := range []*vec3.T{&a, &scaledA} {
+			if got := Vec3Diff(v, &b); got != want {
+				t.Errorf("Vec3Diff(%v, %v) = %v, want %v", v, b, got, want)
+			}
+		}
+	}
+}
