@@ -191,16 +191,20 @@ func (vec *T) Normalized() T {
 	return v
 }
 
-// Normal returns an orthogonal vector.
-// Uses the package Epsilon variable when checking if the cross product is zero,
-// which provides numerical stability when the input vector is parallel to UnitZ.
-// Falls back to UnitX when the cross product is effectively zero.
+// Normal returns a unit orthogonal vector.
+// Falls back to UnitX when the input vector is zero or parallel to UnitZ.
 func (vec *T) Normal() T {
-	n := Cross(vec, &UnitZ)
-	if n.IsZeroEps(Epsilon) {
+	l := vec.Length()
+	if l == 0 {
 		return UnitX
 	}
-	return n.Normalized()
+	v := vec.Scaled(1 / l)
+	n := Cross(&v, &UnitZ)
+	nl := n.Length()
+	if nl <= Epsilon {
+		return UnitX
+	}
+	return n.Scaled(1 / nl)
 }
 
 // Add adds another vector to vec.

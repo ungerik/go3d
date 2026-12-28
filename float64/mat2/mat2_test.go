@@ -206,3 +206,123 @@ func TestIsZeroEps(t *testing.T) {
 		})
 	}
 }
+
+func TestAssignMulAliasing(t *testing.T) {
+	a := T{vec2.T{1, 2}, vec2.T{3, 4}}
+	b := T{vec2.T{5, 6}, vec2.T{7, 8}}
+
+	var wantAB, wantAA T
+	wantAB.AssignMul(&a, &b)
+	wantAA.AssignMul(&a, &a)
+
+	got := a
+	got.AssignMul(&got, &b)
+	if got != wantAB {
+		t.Errorf("a.AssignMul(&a, &b) = %v, want %v", got, wantAB)
+	}
+
+	got = b
+	got.AssignMul(&a, &got)
+	if got != wantAB {
+		t.Errorf("b.AssignMul(&a, &b) = %v, want %v", got, wantAB)
+	}
+
+	got = a
+	got.AssignMul(&got, &got)
+	if got != wantAA {
+		t.Errorf("a.AssignMul(&a, &a) = %v, want %v", got, wantAA)
+	}
+}
+
+func TestInvertSingularDoesNotMutateZero(t *testing.T) {
+	zeroBefore := Zero
+	for _, singular := range []T{Zero, nonInvertableMatrix1, nonInvertableMatrix2} {
+		m := singular
+		res, err := m.Invert()
+		if res != nil || err == nil {
+			t.Errorf("Invert() on singular %v = (%v, %v), want (nil, non-nil error)", singular, res, err)
+		}
+		if m != singular {
+			t.Errorf("Invert() mutated singular receiver: got %v, want %v", m, singular)
+		}
+		if Zero != zeroBefore {
+			t.Errorf("Invert() mutated package Zero: got %v, want %v", Zero, zeroBefore)
+		}
+	}
+}
+
+func TestAlgebraicIdentities(t *testing.T) {
+	a := T{vec2.T{4, -2}, vec2.T{8, -3}}
+	b := T{vec2.T{3, 1}, vec2.T{2, 5}}
+
+	invA, err := a.Inverted()
+	if err != nil {
+		t.Fatalf("Inverted() failed: %v", err)
+	}
+
+	// M * M^-1 == Ident and M^-1 * M == Ident
+	var prod T
+	prod.AssignMul(&a, &invA)
+	if !prod.PracticallyEquals(&Ident, EPSILON) {
+		t.Errorf("A * A^-1 = %v, want %v", prod, Ident)
+	}
+	prod.AssignMul(&invA, &a)
+	if !prod.PracticallyEquals(&Ident, EPSILON) {
+		t.Errorf("A^-1 * A = %v, want %v", prod, Ident)
+	}
+
+	// det(A * B) == det(A) * det(B)
+	var ab T
+	ab.AssignMul(&a, &b)
+	detAB := ab.Determinant()
+	detAdetB := a.Determinant() * b.Determinant()
+	if math.Abs(detAB-detAdetB) > EPSILON {
+		t.Errorf("det(A*B) = %v, want det(A)*det(B) = %v", detAB, detAdetB)
+	}
+
+	// (A * B)^T == B^T * A^T
+	abT := ab.Transposed()
+	aT := a.Transposed()
+	bT := b.Transposed()
+	var bTaT T
+	bTaT.AssignMul(&bT, &aT)
+	if !abT.PracticallyEquals(&bTaT, EPSILON) {
+		t.Errorf("(A*B)^T = %v, want B^T*A^T = %v", abT, bTaT)
+	}
+}
+
+func TestTraceAndScaling(t *testing.T) {
+	m := T{vec2.T{3, 7}, vec2.T{-2, 5}}
+	if got := m.Trace(); got != 8 {
+		t.Errorf("Trace() = %v, want 8", got)
+	}
+	if got := m.Scaling(); got != (vec2.T{3, 5}) {
+		t.Errorf("Scaling() = %v, want {3, 5}", got)
+	}
+
+	m.SetScaling(&vec2.T{9, -4})
+	if got := m.Scaling(); got != (vec2.T{9, -4}) {
+		t.Errorf("after SetScaling, Scaling() = %v, want {9, -4}", got)
+	}
+	if m[0][1] != 7 || m[1][0] != -2 {
+		t.Errorf("SetScaling modified off-diagonal elements: %v", m)
+	}
+}
+
+func TestArrayAndSliceColumnMajor(t *testing.T) {
+	m := T{vec2.T{1, 2}, vec2.T{3, 4}}
+	want := [4]float64{1, 2, 3, 4}
+
+	if got := *m.Array(); got != want {
+		t.Errorf("Array() = %v, want %v", got, want)
+	}
+	sl := m.Slice()
+	if len(sl) != 4 {
+		t.Fatalf("len(Slice()) = %d, want 4", len(sl))
+	}
+	for i, w := range want {
+		if sl[i] != w {
+			t.Errorf("Slice()[%d] = %v, want %v", i, sl[i], w)
+		}
+	}
+}

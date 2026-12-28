@@ -430,3 +430,273 @@ func TestNormalizedEdgeCases(t *testing.T) {
 		})
 	}
 }
+
+func TestRotate(t *testing.T) {
+	const eps = 1e-12
+
+	tests := []struct {
+		name  string
+		vec   T
+		angle float64
+		want  T
+	}{
+		{"UnitX +pi/2 -> UnitY", UnitX, math.Pi / 2, UnitY},
+		{"UnitY +pi/2 -> -UnitX", UnitY, math.Pi / 2, T{-1, 0}},
+		{"UnitX -pi/2 -> -UnitY", UnitX, -math.Pi / 2, T{0, -1}},
+		{"UnitX +pi -> -UnitX", UnitX, math.Pi, T{-1, 0}},
+		{"UnitX +2pi -> UnitX", UnitX, 2 * math.Pi, UnitX},
+		{"UnitX +pi/4", UnitX, math.Pi / 4, T{math.Sqrt2 / 2, math.Sqrt2 / 2}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			orig := tt.vec
+			gotCopy := orig.Rotated(tt.angle)
+			if orig != tt.vec {
+				t.Errorf("Rotated() mutated receiver: got %v, want %v", orig, tt.vec)
+			}
+			if !gotCopy.PracticallyEquals(&tt.want, eps) {
+				t.Errorf("Rotated(%v) = %v, want %v", tt.angle, gotCopy, tt.want)
+			}
+
+			v := tt.vec
+			ptr := v.Rotate(tt.angle)
+			if ptr != &v {
+				t.Errorf("Rotate() did not return receiver pointer")
+			}
+			if !v.PracticallyEquals(&tt.want, eps) {
+				t.Errorf("Rotate(%v) = %v, want %v", tt.angle, v, tt.want)
+			}
+		})
+	}
+}
+
+func TestRotate90Deg(t *testing.T) {
+	v := T{3, 4}
+	if ptr := v.Rotate90DegLeft(); ptr != &v {
+		t.Errorf("Rotate90DegLeft() did not return receiver pointer")
+	}
+	if v != (T{-4, 3}) {
+		t.Errorf("Rotate90DegLeft() = %v, want {-4, 3}", v)
+	}
+
+	if ptr := v.Rotate90DegRight(); ptr != &v {
+		t.Errorf("Rotate90DegRight() did not return receiver pointer")
+	}
+	if v != (T{3, 4}) {
+		t.Errorf("Rotate90DegRight() = %v, want {3, 4}", v)
+	}
+
+	// Four 90-degree rotations return the original vector.
+	orig := v
+	for i := 0; i < 4; i++ {
+		v.Rotate90DegLeft()
+	}
+	if v != orig {
+		t.Errorf("4x Rotate90DegLeft() = %v, want %v", v, orig)
+	}
+	for i := 0; i < 4; i++ {
+		v.Rotate90DegRight()
+	}
+	if v != orig {
+		t.Errorf("4x Rotate90DegRight() = %v, want %v", v, orig)
+	}
+}
+
+func TestNormalOrthogonality(t *testing.T) {
+	const eps = 1e-12
+
+	for _, v := range []T{{1, 0}, {0, 1}, {3, 4}, {-5, 12}} {
+		cw := v.Normal()
+		ccw := v.NormalCCW()
+
+		if !PracticallyEquals(cw.Length(), 1, eps) {
+			t.Errorf("%v.Normal().Length() = %v, want 1", v, cw.Length())
+		}
+		if !PracticallyEquals(ccw.Length(), 1, eps) {
+			t.Errorf("%v.NormalCCW().Length() = %v, want 1", v, ccw.Length())
+		}
+		if !PracticallyEquals(Dot(&v, &cw), 0, eps) {
+			t.Errorf("Dot(%v, Normal) = %v, want 0", v, Dot(&v, &cw))
+		}
+		if !PracticallyEquals(Dot(&v, &ccw), 0, eps) {
+			t.Errorf("Dot(%v, NormalCCW) = %v, want 0", v, Dot(&v, &ccw))
+		}
+		if !IsRightWinding(&v, &cw) {
+			t.Errorf("Normal() should be clockwise from %v", v)
+		}
+		if !IsLeftWinding(&v, &ccw) {
+			t.Errorf("NormalCCW() should be counter-clockwise from %v", v)
+		}
+	}
+}
+
+func TestRotateAroundPoint(t *testing.T) {
+	const eps = 1e-12
+
+	pivot := T{1, 1}
+	v := T{2, 1}
+	ptr := v.RotateAroundPoint(&pivot, math.Pi/2)
+	if ptr != &v {
+		t.Errorf("RotateAroundPoint() did not return receiver pointer")
+	}
+	want := T{1, 2}
+	if !v.PracticallyEquals(&want, eps) {
+		t.Errorf("RotateAroundPoint({1,1}, pi/2) = %v, want %v", v, want)
+	}
+
+	// Pointer aliasing: rotating a point around itself must leave it unchanged.
+	p := T{3, 4}
+	p.RotateAroundPoint(&p, math.Pi/2)
+	wantSelf := T{3, 4}
+	if !p.PracticallyEquals(&wantSelf, eps) {
+		t.Errorf("p.RotateAroundPoint(&p, pi/2) = %v, want %v", p, wantSelf)
+	}
+}
+
+func TestDotAndCross(t *testing.T) {
+	if got := Dot(&UnitX, &UnitY); got != 0 {
+		t.Errorf("Dot(UnitX, UnitY) = %v, want 0", got)
+	}
+	a, b := T{2, 3}, T{4, -5}
+	if got := Dot(&a, &b); got != -7 {
+		t.Errorf("Dot(%v, %v) = %v, want -7", a, b, got)
+	}
+	if got := Dot(&a, &b); got != Dot(&b, &a) {
+		t.Errorf("Dot is not commutative")
+	}
+
+	if got := Cross(&UnitX, &UnitY); got != 1 {
+		t.Errorf("Cross(UnitX, UnitY) = %v, want 1", got)
+	}
+	if got := Cross(&UnitY, &UnitX); got != -1 {
+		t.Errorf("Cross(UnitY, UnitX) = %v, want -1", got)
+	}
+	if got := Cross(&a, &b); got != -22 {
+		t.Errorf("Cross(%v, %v) = %v, want -22", a, b, got)
+	}
+	if got := Cross(&a, &b); got != -Cross(&b, &a) {
+		t.Errorf("Cross is not anticommutative")
+	}
+	if got := Cross(&a, &a); got != 0 {
+		t.Errorf("Cross(a, a) = %v, want 0", got)
+	}
+}
+
+func TestWindingEdgeCases(t *testing.T) {
+	negX := T{-1, 0}
+	if !IsLeftWinding(&UnitX, &UnitY) || IsRightWinding(&UnitX, &UnitY) {
+		t.Errorf("UnitX -> UnitY should be left winding")
+	}
+	if !IsRightWinding(&UnitY, &UnitX) || IsLeftWinding(&UnitY, &UnitX) {
+		t.Errorf("UnitY -> UnitX should be right winding")
+	}
+	// Parallel, anti-parallel, and zero vectors have no winding.
+	for _, pair := range [][2]T{{UnitX, UnitX}, {UnitX, negX}, {UnitX, Zero}, {Zero, UnitY}} {
+		if IsLeftWinding(&pair[0], &pair[1]) || IsRightWinding(&pair[0], &pair[1]) {
+			t.Errorf("expected no winding for %v and %v", pair[0], pair[1])
+		}
+	}
+}
+
+func TestVecAngle(t *testing.T) {
+	const eps = 1e-12
+
+	tests := []struct {
+		vec  T
+		want float64
+	}{
+		{UnitX, 0},
+		{UnitY, math.Pi / 2},
+		{T{-1, 0}, math.Pi},
+		{T{0, -1}, -math.Pi / 2},
+		{T{1, 1}, math.Pi / 4},
+		{T{-1, -1}, -3 * math.Pi / 4},
+	}
+
+	for _, tt := range tests {
+		got := tt.vec.Angle()
+		if !PracticallyEquals(got, tt.want, eps) {
+			t.Errorf("%v.Angle() = %v, want %v", tt.vec, got, tt.want)
+		}
+	}
+}
+
+func TestInterpolate(t *testing.T) {
+	const eps = 1e-12
+	a := T{1, 2}
+	b := T{5, 10}
+
+	tests := []struct {
+		t    float64
+		want T
+	}{
+		{0, a},
+		{0.25, T{2, 4}},
+		{0.5, T{3, 6}},
+		{1, b},
+	}
+
+	for _, tt := range tests {
+		got := Interpolate(&a, &b, tt.t)
+		if !got.PracticallyEquals(&tt.want, eps) {
+			t.Errorf("Interpolate(%v, %v, %v) = %v, want %v", a, b, tt.t, got, tt.want)
+		}
+	}
+}
+
+func TestClampAndClamp01(t *testing.T) {
+	min := T{-1, 0}
+	max := T{2, 5}
+
+	v := T{-3, 7}
+	clamped := v.Clamped(&min, &max)
+	if v != (T{-3, 7}) {
+		t.Errorf("Clamped() mutated receiver")
+	}
+	if clamped != (T{-1, 5}) {
+		t.Errorf("Clamped() = %v, want {-1, 5}", clamped)
+	}
+	if ptr := v.Clamp(&min, &max); ptr != &v {
+		t.Errorf("Clamp() did not return receiver pointer")
+	}
+	if v != (T{-1, 5}) {
+		t.Errorf("Clamp() = %v, want {-1, 5}", v)
+	}
+
+	v01 := T{-0.5, 1.5}
+	c01 := v01.Clamped01()
+	if v01 != (T{-0.5, 1.5}) {
+		t.Errorf("Clamped01() mutated receiver")
+	}
+	if c01 != (T{0, 1}) {
+		t.Errorf("Clamped01() = %v, want {0, 1}", c01)
+	}
+	if ptr := v01.Clamp01(); ptr != &v01 {
+		t.Errorf("Clamp01() did not return receiver pointer")
+	}
+	if v01 != (T{0, 1}) {
+		t.Errorf("Clamp01() = %v, want {0, 1}", v01)
+	}
+}
+
+func TestLengthAndNormalize(t *testing.T) {
+	const eps = 1e-12
+
+	v := T{3, -4}
+	if got := v.LengthSqr(); got != 25 {
+		t.Errorf("%v.LengthSqr() = %v, want 25", v, got)
+	}
+	if got := v.Length(); !PracticallyEquals(got, 5, eps) {
+		t.Errorf("%v.Length() = %v, want 5", v, got)
+	}
+	if got := Zero.Length(); got != 0 {
+		t.Errorf("Zero.Length() = %v, want 0", got)
+	}
+
+	v.Normalize()
+	want := T{0.6, -0.8}
+	if !v.PracticallyEquals(&want, eps) {
+		t.Errorf("Normalize() = %v, want %v", v, want)
+	}
+}

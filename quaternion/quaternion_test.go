@@ -635,3 +635,194 @@ func TestSlerpEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func TestFromAxisAngleNonUnitAndZero(t *testing.T) {
+	// Non-unit axis must be normalized so the resulting angle is exact.
+	nonUnit := vec3.T{1, 1, 1}
+	wantAngle := float32(math.Pi / 4)
+	q := FromAxisAngle(&nonUnit, wantAngle)
+	if !q.IsUnitQuat(1e-5) {
+		t.Fatalf("FromAxisAngle({1,1,1}, pi/4) not unit: %v (norm=%v)", q, q.Norm())
+	}
+	gotAxis, gotAngle := q.AxisAngle()
+	wantAxis := nonUnit.Normalized()
+	if !gotAxis.PracticallyEquals(&wantAxis, 1e-4) {
+		t.Errorf("AxisAngle() axis = %v, want %v", gotAxis, wantAxis)
+	}
+	if math.Abs(gotAngle-wantAngle) > 1e-4 {
+		t.Errorf("AxisAngle() angle = %v, want %v", gotAngle, wantAngle)
+	}
+
+	// Zero axis must return Ident.
+	zeroAxis := vec3.T{0, 0, 0}
+	if got := FromAxisAngle(&zeroAxis, math.Pi/2); got != Ident {
+		t.Errorf("FromAxisAngle(Zero, pi/2) = %v, want Ident %v", got, Ident)
+	}
+}
+
+func TestAxisAngleOvershootAndSmallAngle(t *testing.T) {
+	// Floating-point overshoot (w > 1) must not produce NaN.
+	overshoot := T{0, 0, 0, 1.00001}
+	axis, angle := overshoot.AxisAngle()
+	if math.IsNaN(angle) || math.IsNaN(axis[0]) || math.IsNaN(axis[1]) || math.IsNaN(axis[2]) {
+		t.Fatalf("AxisAngle() on w=1.00001 returned NaN: axis=%v, angle=%v", axis, angle)
+	}
+	if math.Abs(axis.Length()-1) > 1e-4 {
+		t.Errorf("AxisAngle() on w=1.00001 returned non-unit axis %v (len=%v)", axis, axis.Length())
+	}
+	if math.Abs(angle) > 1e-4 {
+		t.Errorf("AxisAngle() on w=1.00001 angle = %v, want ~0", angle)
+	}
+
+	// Identity and tiny angles must return a valid unit axis and finite angle.
+	for _, tc := range []struct {
+		name      string
+		q         T
+		wantAngle float32
+	}{
+		{"identity", Ident, 0},
+		{"small angle", FromAxisAngle(&vec3.UnitY, 1e-4), 1e-4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, ang := tc.q.AxisAngle()
+			if math.IsNaN(ang) || math.IsNaN(a[0]) || math.IsNaN(a[1]) || math.IsNaN(a[2]) {
+				t.Fatalf("AxisAngle() returned NaN: axis=%v, angle=%v", a, ang)
+			}
+			if math.Abs(a.Length()-1) > 1e-4 {
+				t.Errorf("AxisAngle() axis = %v is not unit length (len=%v)", a, a.Length())
+			}
+			if math.Abs(ang-tc.wantAngle) > 1e-4 {
+				t.Errorf("AxisAngle() angle = %v, want %v", ang, tc.wantAngle)
+			}
+		})
+	}
+}
+
+func TestVec3DiffNonUnitAndZero(t *testing.T) {
+	// Non-unit orthogonal vectors: {2,0,0} -> {0,2,0} is an exact 90-degree rotation around +Z.
+	a := vec3.T{2, 0, 0}
+	b := vec3.T{0, 2, 0}
+	q := Vec3Diff(&a, &b)
+	if !q.IsUnitQuat(1e-5) {
+		t.Fatalf("Vec3Diff({2,0,0}, {0,2,0}) not unit: %v", q)
+	}
+	axis, angle := q.AxisAngle()
+	if !axis.PracticallyEquals(&vec3.UnitZ, 1e-4) || math.Abs(angle-math.Pi/2) > 1e-4 {
+		t.Errorf("Vec3Diff({2,0,0}, {0,2,0}) axis=%v angle=%v, want %v, pi/2", axis, angle, vec3.UnitZ)
+	}
+	if rot := q.RotatedVec3(&a); !rot.PracticallyEquals(&b, 1e-4) {
+		t.Errorf("RotatedVec3(%v) = %v, want %v", a, rot, b)
+	}
+
+	// Non-unit opposite vectors: {3,0,0} -> {-5,0,0} is an exact 180-degree rotation.
+	oppA := vec3.T{3, 0, 0}
+	oppB := vec3.T{-5, 0, 0}
+	qOpp := Vec3Diff(&oppA, &oppB)
+	if !qOpp.IsUnitQuat(1e-5) {
+		t.Fatalf("Vec3Diff({3,0,0}, {-5,0,0}) not unit: %v", qOpp)
+	}
+	_, oppAngle := qOpp.AxisAngle()
+	if math.Abs(oppAngle-math.Pi) > 1e-4 {
+		t.Errorf("Vec3Diff({3,0,0}, {-5,0,0}) angle = %v, want pi", oppAngle)
+	}
+	wantNegX := vec3.T{-1, 0, 0}
+	if rot := qOpp.RotatedVec3(&vec3.UnitX); !rot.PracticallyEquals(&wantNegX, 1e-4) {
+		t.Errorf("180-deg rotation of UnitX = %v, want %v", rot, wantNegX)
+	}
+
+	// Parallel non-unit vectors must return Ident.
+	parA := vec3.T{2, 4, 6}
+	parB := vec3.T{1, 2, 3}
+	if got := Vec3Diff(&parA, &parB); got != Ident {
+		t.Errorf("Vec3Diff parallel non-unit = %v, want Ident %v", got, Ident)
+	}
+
+	// Zero vectors must return Ident.
+	zero := vec3.T{0, 0, 0}
+	if got := Vec3Diff(&zero, &parA); got != Ident {
+		t.Errorf("Vec3Diff(Zero, v) = %v, want Ident %v", got, Ident)
+	}
+	if got := Vec3Diff(&parA, &zero); got != Ident {
+		t.Errorf("Vec3Diff(v, Zero) = %v, want Ident %v", got, Ident)
+	}
+	if got := Vec3Diff(&zero, &zero); got != Ident {
+		t.Errorf("Vec3Diff(Zero, Zero) = %v, want Ident %v", got, Ident)
+	}
+}
+
+func TestSlerpMidpointAndNearlyParallel(t *testing.T) {
+	// Midpoint of a 90-degree rotation around Z must be 45 degrees around Z.
+	q0 := Ident
+	q1 := FromAxisAngle(&vec3.UnitZ, math.Pi/2)
+	mid := Slerp(&q0, &q1, 0.5)
+	axis, angle := mid.AxisAngle()
+	if !axis.PracticallyEquals(&vec3.UnitZ, 1e-4) || math.Abs(angle-math.Pi/4) > 1e-4 {
+		t.Errorf("Slerp midpoint axis=%v angle=%v, want UnitZ, pi/4", axis, angle)
+	}
+
+	// Nearly parallel quaternions (linear fallback path) must remain unit and hit exact midpoint.
+	smallAngle := float32(0.002)
+	qNear := FromAxisAngle(&vec3.UnitX, smallAngle)
+	nearMid := Slerp(&q0, &qNear, 0.5)
+	if !nearMid.IsUnitQuat(1e-5) {
+		t.Fatalf("Slerp nearly-parallel midpoint not unit: %v", nearMid)
+	}
+	nearAxis, nearAngle := nearMid.AxisAngle()
+	if !nearAxis.PracticallyEquals(&vec3.UnitX, 1e-3) || math.Abs(nearAngle-smallAngle/2) > 1e-4 {
+		t.Errorf("Slerp nearly-parallel midpoint axis=%v angle=%v, want UnitX, %v", nearAxis, nearAngle, smallAngle/2)
+	}
+}
+
+func TestHamiltonProductAndConjugate(t *testing.T) {
+	qi := T{1, 0, 0, 0}
+	qj := T{0, 1, 0, 0}
+	qk := T{0, 0, 1, 0}
+	negIdent := T{0, 0, 0, -1}
+	negK := T{0, 0, -1, 0}
+
+	// Fundamental Hamilton basis products: i*j=k, j*k=i, k*i=j, j*i=-k, i*i=-1.
+	if got := MulRaw(&qi, &qj); got != qk {
+		t.Errorf("MulRaw(i, j) = %v, want k %v", got, qk)
+	}
+	if got := MulRaw(&qj, &qk); got != qi {
+		t.Errorf("MulRaw(j, k) = %v, want i %v", got, qi)
+	}
+	if got := MulRaw(&qk, &qi); got != qj {
+		t.Errorf("MulRaw(k, i) = %v, want j %v", got, qj)
+	}
+	if got := MulRaw(&qj, &qi); got != negK {
+		t.Errorf("MulRaw(j, i) = %v, want -k %v", got, negK)
+	}
+	if got := MulRaw(&qi, &qi); got != negIdent {
+		t.Errorf("MulRaw(i, i) = %v, want -1 %v", got, negIdent)
+	}
+
+	// MulRaw does not normalize while Mul does.
+	scaled := T{2, 0, 0, 0}
+	if got := MulRaw(&scaled, &qj); got != (T{0, 0, 2, 0}) {
+		t.Errorf("MulRaw(2i, j) = %v, want 2k", got)
+	}
+	if got := Mul(&scaled, &qj); got != qk {
+		t.Errorf("Mul(2i, j) = %v, want unit k %v", got, qk)
+	}
+
+	// Invert/Inverted computes the conjugate {-x, -y, -z, w}.
+	q := FromAxisAngle(&vec3.T{1, 2, 3}, math.Pi/3)
+	conj := q.Inverted()
+	wantConj := T{-q[0], -q[1], -q[2], q[3]}
+	if conj != wantConj {
+		t.Errorf("Inverted() = %v, want conjugate %v", conj, wantConj)
+	}
+	prod := MulRaw(&q, &conj)
+	for i := range prod {
+		if math.Abs(prod[i]-Ident[i]) > 1e-5 {
+			t.Errorf("MulRaw(q, q.Inverted()) = %v, want Ident %v", prod, Ident)
+			break
+		}
+	}
+	qCopy := q
+	qCopy.Invert()
+	if qCopy != wantConj {
+		t.Errorf("Invert() = %v, want conjugate %v", qCopy, wantConj)
+	}
+}

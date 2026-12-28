@@ -174,17 +174,19 @@ func (mat *T) Trace() float32 {
 
 // AssignMul multiplies a and b and assigns the result to mat.
 func (mat *T) AssignMul(a, b *T) *T {
-	mat[0] = a.MulVec3(&b[0])
-	mat[1] = a.MulVec3(&b[1])
-	mat[2] = a.MulVec3(&b[2])
+	*mat = T{
+		a.MulVec3(&b[0]),
+		a.MulVec3(&b[1]),
+		a.MulVec3(&b[2]),
+	}
 	return mat
 }
 
 // AssignMat2x2 assigns a 2x2 sub-matrix and sets the rest of the matrix to the ident value.
 func (mat *T) AssignMat2x2(m *mat2.T) *T {
 	*mat = T{
-		vec3.T{m[0][0], m[1][0], 0},
-		vec3.T{m[0][1], m[1][1], 0},
+		vec3.T{m[0][0], m[0][1], 0},
+		vec3.T{m[1][0], m[1][1], 0},
 		vec3.T{0, 0, 1},
 	}
 	return mat
@@ -420,9 +422,15 @@ func (mat *T) AssignEulerRotation(yHead, xPitch, zRoll float32) *T {
 
 // ExtractEulerAngles extracts the rotation part of the matrix as Euler angle rotation values.
 func (mat *T) ExtractEulerAngles() (yHead, xPitch, zRoll float32) {
-	xPitch = math.Asin(mat[1][2])
-	f12 := math.Abs(mat[1][2])
-	if f12 > (1.0-0.0001) && f12 < (1.0+0.0001) { // f12 == 1.0
+	sinP := mat[1][2]
+	if sinP > 1 {
+		sinP = 1
+	} else if sinP < -1 {
+		sinP = -1
+	}
+	xPitch = math.Asin(sinP)
+	f12 := math.Abs(sinP)
+	if f12 > (1.0 - 0.0001) { // f12 == 1.0
 		yHead = 0.0
 		zRoll = math.Atan2(mat[0][1], mat[0][0])
 	} else {
@@ -519,12 +527,11 @@ func (mat *T) maskedBlock(blockI, blockJ int) *mat2.T {
 	return &m
 }
 
-// Invert inverts the given matrix. Destructive operation.
-// Does not check if matrix is singular and may lead to strange results!
+// Invert inverts the given matrix in place. Returns an error if the matrix is singular.
 func (mat *T) Invert() (*T, error) {
 	initialDet := mat.Determinant()
 	if initialDet == 0 {
-		return &Zero, errors.New("can not create inverted matrix as determinant is 0")
+		return nil, errors.New("can not create inverted matrix as determinant is 0")
 	}
 
 	mat.Adjugate()
@@ -532,8 +539,7 @@ func (mat *T) Invert() (*T, error) {
 	return mat, nil
 }
 
-// Inverted inverts a copy of the given matrix.
-// Does not check if matrix is singular and may lead to strange results!
+// Inverted returns an inverted copy of the given matrix, or an error if the matrix is singular.
 func (mat *T) Inverted() (T, error) {
 	result := *mat
 	_, err := result.Invert()
