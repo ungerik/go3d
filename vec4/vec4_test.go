@@ -111,6 +111,10 @@ func TestAngle(t *testing.T) {
 		{"zero first", T{0, 0, 0, 1}, T{1, 0, 0, 1}, 0},
 		{"zero second", T{1, 0, 0, 1}, T{0, 0, 0, 1}, 0},
 		{"both zero", T{0, 0, 0, 1}, T{0, 0, 0, 1}, 0},
+		{"length overflow parallel", T{1e20, 0, 0, 1}, T{1e20, 0, 0, 1}, 0},
+		{"length overflow", T{1e20, 0, 0, 1}, T{1e20, 1e20, 0, 1}, math.Pi / 4},
+		{"length overflow and short", T{1e20, 0, 0, 1}, T{1e-20, 1e-20, 0, 1}, math.Pi / 4},
+		{"both short", T{1e-20, 0, 0, 1}, T{1e-20, 1e-20, 0, 1}, math.Pi / 4},
 	}
 
 	for _, tt := range tests {
@@ -252,21 +256,22 @@ func TestShuffle(t *testing.T) {
 // TestAngleSmallAndNearPi checks angles that can't be calculated
 // from the cosine, because it rounds to 1 or -1.
 func TestAngleSmallAndNearPi(t *testing.T) {
+	// The negated comparisons also fail for NaN
 	const eps = 1e-6
 	for angle := float32(0.1); angle > 1e-7; angle /= 10 {
 		sin, cos := math.Sin(angle), math.Cos(angle)
 		for _, length := range []float32{0.01, 1, 1000} {
 			a := T{length, 0, 0, 1}
 			b := T{cos, sin, 0, 1}
-			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+			if got := Angle(&a, &b); !(math.Abs(got-angle) <= eps*angle) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
 			}
 			b = T{cos, -sin, 0, 1}
-			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+			if got := Angle(&a, &b); !(math.Abs(got-angle) <= eps*angle) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
 			}
 			b = T{-cos, sin, 0, 1}
-			if got := Angle(&a, &b); math.Abs(got-(math.Pi-angle)) > eps {
+			if got := Angle(&a, &b); !(math.Abs(got-(math.Pi-angle)) <= eps) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, math.Pi-angle)
 			}
 		}

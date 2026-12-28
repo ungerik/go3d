@@ -516,21 +516,22 @@ func TestAnglesOfLongAndShortVectors(t *testing.T) {
 // TestAngleSmallAndNearPi checks angles that can't be calculated
 // from the cosine, because it rounds to 1 or -1.
 func TestAngleSmallAndNearPi(t *testing.T) {
+	// The negated comparisons also fail for NaN
 	const eps = 1e-14
 	for angle := float64(0.1); angle > 1e-15; angle /= 10 {
 		sin, cos := math.Sin(angle), math.Cos(angle)
 		for _, length := range []float64{0.01, 1, 1000} {
 			a := T{length, 0, 0}
 			b := T{cos, sin, 0}
-			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+			if got := Angle(&a, &b); !(math.Abs(got-angle) <= eps*angle) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
 			}
 			b = T{cos, -sin, 0}
-			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+			if got := Angle(&a, &b); !(math.Abs(got-angle) <= eps*angle) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
 			}
 			b = T{-cos, sin, 0}
-			if got := Angle(&a, &b); math.Abs(got-(math.Pi-angle)) > eps {
+			if got := Angle(&a, &b); !(math.Abs(got-(math.Pi-angle)) <= eps) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, math.Pi-angle)
 			}
 		}

@@ -844,9 +844,14 @@ func Angle(a, b *T) float32 {
 	if lenA == 0 || lenB == 0 {
 		return 0
 	}
-	// Use unit vectors, because vec3.Angle does not support very short ones
-	a3.Scale(1 / lenA)
-	b3.Scale(1 / lenB)
+	// Lengthen short vectors, because vec3.Angle returns Pi/2 for very short ones.
+	// It supports long vectors, even if their length overflows to infinity.
+	if lenA < 1 {
+		a3.Scale(1 / lenA)
+	}
+	if lenB < 1 {
+		b3.Scale(1 / lenB)
+	}
 	return vec3.Angle(&a3, &b3)
 }
 
