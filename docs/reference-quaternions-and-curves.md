@@ -107,7 +107,7 @@ type T struct {
 | `Parse(s string) (r T, err error)`, `(*T).String() string` | Parses / formats 6 numbers (`P0..P2`). |
 | `Point(p0, p1, p2 *vec2.T, t F) vec2.T`, `(*T).Point(t F) vec2.T` | Evaluates `B(t)`. |
 | `Tangent(p0, p1, p2 *vec2.T, t F) vec2.T`, `(*T).Tangent(t F) vec2.T` | Evaluates derivative `B'(t)`. **Panics** if `B'(t) == {0, 0}`. |
-| `Length(p0, p1, p2 *vec2.T, t F) F`, `(*T).Length(t F) F` | Exact closed-form arc length `∫_0^t \|\|B'(u)\|\| du` for any `t >= 0`, including straight lines and collinear fold-back curves. |
+| `Length(p0, p1, p2 *vec2.T, t F) F`, `(*T).Length(t F) F` | Arc length `∫_0^t \|\|B'(u)\|\| du` (returns `0` for `t <= 0`), using a closed form or 5-point Gauss-Legendre quadrature when speed is nearly constant; handles straight lines, collinear fold-back curves, and extreme scales (`float32` computes via `float64/qbezier2`). |
 
 ---
 
