@@ -491,7 +491,7 @@ go test -bench='BenchmarkMulAddVec4_PassBy.*'
 
 Contributions are welcome! Please ensure:
 
-1. All tests pass: `go test ./...`
+1. Vet and tests pass (with and without `-tags netgo`): `go vet ./...`, `go test ./...`, `go vet -tags netgo ./...`, `go test -tags netgo ./...`
 2. Code is formatted: `go fmt ./...`
 3. Documentation is updated
 4. Benchmarks show no regressions

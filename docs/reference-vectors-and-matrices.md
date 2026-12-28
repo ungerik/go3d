@@ -171,7 +171,7 @@ Import: `"github.com/ungerik/go3d/vec4"` (or `"github.com/ungerik/go3d/float64/v
 | `Add(a, b *T) T`, `Sub(a, b *T) T` | Package-level homogeneous add/sub with the same `w` semantics. |
 | `Dot(a, b *T) F`, `Dot4(a, b *T) F` | 3D dot product after dividing by `w` (`Dot`) vs raw 4D dot product (`Dot4`). |
 | `Cross(a, b *T) T` | 3D cross product after dividing by `w`, returned with `w = 1`. |
-| `Angle(a, b *T) F` | Angle in `[0, π]` radians between `a.Vec3DividedByW()` and `b.Vec3DividedByW()` (returns `0` if either length is `0`). |
+| `Angle(a, b *T) F` | Angle in `[0, π]` radians between `a.Vec3DividedByW()` and `b.Vec3DividedByW()`, also accurate near `0` and `π` (absolute error of a few rounding errors: below `1e-6` in `float32`, `1e-14` in `float64`). Returns `0` if either length is `0`. |
 | `(*T).Length() F`, `(*T).LengthSqr() F` | Length / squared length of `Vec3DividedByW()`. |
 | `(*T).Normalize() *T`, `(*T).Normalized() T`, `(*T).Normal() T` | Divides by `w` and normalizes 3D part (`Normalize`/`Normalized`); `Normal()` returns orthogonal vector to raw `Vec3()` with `w = 1`. |
 | `(*T).Scale(f F) *T`, `(*T).Scaled(f F) T` | Scales all 4 components by `f`. |
