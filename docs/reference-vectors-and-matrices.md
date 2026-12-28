@@ -52,7 +52,7 @@ Import: `"github.com/ungerik/go3d/vec2"` (or `"github.com/ungerik/go3d/float64/v
 | `Cross(a, b *T) F` | 2D scalar cross product `a[0]*b[1] - a[1]*b[0]`. |
 | `Sinus(a, b *T) F` | Signed sine of the angle from `a` to `b` in `[-1, 1]` (positive CCW). Rescales very long vectors to avoid overflow; returns `0` if `\|a\|²*\|b\|² < 1e-10` (`1e-20` in `float64`, after rescaling if applied). |
 | `Cosine(a, b *T) F` | Cosine of the angle between `a` and `b` in `[-1, 1]`. Rescales very long vectors to avoid overflow; returns `0` if `\|a\|²*\|b\|² < 1e-10` (`1e-20` in `float64`, after rescaling if applied). |
-| `Angle(a, b *T) F` | Unsigned angle in `[0, π]` radians via `Acos(Cosine(a, b))`. |
+| `Angle(a, b *T) F` | Unsigned angle in `[0, π]` radians via `Atan2`, also accurate for very small angles. Returns `π/2` if `Cosine` returns `0` because of the cutoff. |
 | `IsLeftWinding(a, b *T) bool` | `true` if `Cross(a, b) > 0` (counter-clockwise). |
 | `IsRightWinding(a, b *T) bool` | `true` if `Cross(a, b) < 0` (clockwise). |
 | `Min(a, b *T) T`, `Max(a, b *T) T` | Component-wise minimum / maximum. |
@@ -124,7 +124,7 @@ Same core set as `vec2.T` (with `Rows() == 3`, `Size() == 3`), plus:
 | `Distance(a, b *T) F`, `SquareDistance(a, b *T) F` | Euclidean distance / squared distance between `a` and `b`. |
 | `Cross(a, b *T) T` | Right-handed 3D cross product `a × b` (`UnitX × UnitY == UnitZ`). |
 | `Sinus(a, b *T) F` | Unsigned sine `\|a × b\| / (\|a\|\|b\|)` in `[0, 1]`. Rescales very long vectors to avoid overflow; returns `0` if `\|a\|²*\|b\|² < 1e-10` (`1e-20` in `float64`, after rescaling if applied). |
-| `Cosine(a, b *T) F`, `Angle(a, b *T) F` | Cosine in `[-1, 1]` (with the same rescaling and zero cutoff as `Sinus`) and angle in `[0, π]` radians via `Acos(Cosine(a, b))`. |
+| `Cosine(a, b *T) F`, `Angle(a, b *T) F` | Cosine in `[-1, 1]` (with the same rescaling and zero cutoff as `Sinus`) and angle in `[0, π]` radians via `Atan2`, also accurate for very small angles (`π/2` below the cutoff). |
 | `(*T).Normal() T` | Returns a unit vector orthogonal to `vec`. Falls back to `UnitX` if `vec` is zero or parallel to `UnitZ`. |
 
 *(3D rotations live in [`mat3`/`mat4`](#mat3-float64mat3) and [`quaternion`](./reference-quaternions-and-curves.md#quaternion-float64quaternion), not on `vec3.T`.)*

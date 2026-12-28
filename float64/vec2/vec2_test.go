@@ -754,3 +754,35 @@ func TestAnglesOfLongAndShortVectors(t *testing.T) {
 		t.Errorf("Angle = %v, want %v", got, math.Pi/4)
 	}
 }
+
+// TestAngleSmallAndNearPi checks angles that can't be calculated
+// from the cosine, because it rounds to 1 or -1.
+func TestAngleSmallAndNearPi(t *testing.T) {
+	const eps = 1e-14
+	for angle := float64(0.1); angle > 1e-15; angle /= 10 {
+		sin, cos := math.Sin(angle), math.Cos(angle)
+		for _, length := range []float64{0.01, 1, 1000} {
+			a := T{length, 0}
+			b := T{cos, sin}
+			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
+			}
+			b = T{cos, -sin}
+			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
+			}
+			b = T{-cos, sin}
+			if got := Angle(&a, &b); math.Abs(got-(math.Pi-angle)) > eps {
+				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, math.Pi-angle)
+			}
+		}
+	}
+}
+
+func TestAngleOfTooShortVectors(t *testing.T) {
+	a, zero := T{1, 0}, T{}
+	// Cosine returns 0 for vectors that are too short
+	if got := Angle(&a, &zero); !PracticallyEquals(got, math.Pi/2, 1e-14) {
+		t.Errorf("Angle(%v, zero) = %v, want %v", a, got, math.Pi/2)
+	}
+}

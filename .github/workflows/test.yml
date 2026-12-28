@@ -1,0 +1,40 @@
+name: Test
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Floating point results can differ between amd64 and arm64,
+        # because Go uses fused multiply-add instructions on arm64.
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        # The minimum version from go.mod and the latest one
+        go: ['1.26.x', 'stable']
+    runs-on: ${{ matrix.os }}
+    env:
+      # Test with the installed version, never download another one
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      # The netgo tag selects the matrix code without package unsafe
+      - name: Vet without unsafe
+        run: go vet -tags netgo ./...
+      - name: Test without unsafe
+        run: go test -tags netgo ./...

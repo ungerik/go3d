@@ -352,8 +352,15 @@ func Cosine(a, b *T) float32 {
 
 // Angle returns the angle value of the (shortest/smallest) angle between the two vectors a and b.
 // The returned value is in the range 0 ≤ angle ≤ Pi radians.
+// It is Pi/2 if the vectors are so short that Cosine returns 0.
 func Angle(a, b *T) float32 {
-	return math.Acos(Cosine(a, b))
+	sinus, cosine := Sinus(a, b), Cosine(a, b)
+	if sinus == 0 && cosine == 0 {
+		return math.Pi / 2
+	}
+	// Acos(cosine) would lose small angles and angles near Pi,
+	// because their cosine rounds to 1 or -1.
+	return math.Atan2(sinus, cosine)
 }
 
 // Min returns the component wise minimum of two vectors.

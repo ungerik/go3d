@@ -835,20 +835,18 @@ func Cross(a, b *T) T {
 }
 
 // Angle returns the angle between two vectors (divided by w).
+// It returns 0 if the length of one of them is 0.
 func Angle(a, b *T) float64 {
 	a3 := a.Vec3DividedByW()
 	b3 := b.Vec3DividedByW()
-	lenProduct := a3.Length() * b3.Length()
-	if lenProduct == 0 {
+	lenA, lenB := a3.Length(), b3.Length()
+	if lenA == 0 || lenB == 0 {
 		return 0
 	}
-	v := vec3.Dot(&a3, &b3) / lenProduct
-	if v > 1 {
-		v = 1
-	} else if v < -1 {
-		v = -1
-	}
-	return math.Acos(v)
+	// Use unit vectors, because vec3.Angle does not support very short ones
+	a3.Scale(1 / lenA)
+	b3.Scale(1 / lenB)
+	return vec3.Angle(&a3, &b3)
 }
 
 // Interpolate interpolates between a and b at t (0,1).

@@ -92,9 +92,7 @@ func TestFuncAddSub(t *testing.T) {
 }
 
 func TestAngle(t *testing.T) {
-	// Acos has infinite slope at ±1, so 1 ULP of float32 cosine error (~6e-8)
-	// maps to ~3.5e-4 radians near 0 and pi.
-	const eps = 1e-3
+	const eps = 1e-6
 
 	tests := []struct {
 		name string
@@ -248,5 +246,29 @@ func TestShuffle(t *testing.T) {
 	}
 	if want := (T{4, 3, 2, 1}); v != want {
 		t.Errorf("Shuffle(WZYX) = %v, want %v", v, want)
+	}
+}
+
+// TestAngleSmallAndNearPi checks angles that can't be calculated
+// from the cosine, because it rounds to 1 or -1.
+func TestAngleSmallAndNearPi(t *testing.T) {
+	const eps = 1e-6
+	for angle := float32(0.1); angle > 1e-7; angle /= 10 {
+		sin, cos := math.Sin(angle), math.Cos(angle)
+		for _, length := range []float32{0.01, 1, 1000} {
+			a := T{length, 0, 0, 1}
+			b := T{cos, sin, 0, 1}
+			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
+			}
+			b = T{cos, -sin, 0, 1}
+			if got := Angle(&a, &b); math.Abs(got-angle) > eps*angle {
+				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
+			}
+			b = T{-cos, sin, 0, 1}
+			if got := Angle(&a, &b); math.Abs(got-(math.Pi-angle)) > eps {
+				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, math.Pi-angle)
+			}
+		}
 	}
 }
