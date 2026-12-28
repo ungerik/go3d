@@ -1,6 +1,7 @@
 package qbezier2
 
 import (
+	stdmath "math"
 	"testing"
 
 	math "github.com/chewxy/math32"
@@ -121,4 +122,50 @@ func TestLength(t *testing.T) {
 			t.Errorf("asymmetric Length(%v) = %v, polyline = %v", u, got, poly)
 		}
 	}
+}
+
+// TestLengthMatchesQuadrature compares Length with a fine numerical
+// integration of the speed. The curves include almost straight ones
+// with an almost centered P1, whose speed is almost constant.
+func TestLengthMatchesQuadrature(t *testing.T) {
+	curves := []T{
+		{vec2.T{0, 0}, vec2.T{0.5, 0.1}, vec2.T{0.8, 0.5}},
+		{vec2.T{0, 0}, vec2.T{1, 2}, vec2.T{3, 0}},
+		{vec2.T{0, 0}, vec2.T{0, 0}, vec2.T{1, 1}},
+		{vec2.T{0, 0}, vec2.T{1, 1e-3}, vec2.T{0.1, 0}},
+		{vec2.T{1000, 1000}, vec2.T{1001, 1001.5}, vec2.T{1002, 1001}},
+	}
+	for h := float32(1); h > 1e-20; h /= 10 {
+		curves = append(curves,
+			T{vec2.T{0, 0}, vec2.T{0.5, h}, vec2.T{1, 0}},
+			T{vec2.T{0, 0}, vec2.T{0.5 + h, 0}, vec2.T{1, 0}},
+			T{vec2.T{0, 0}, vec2.T{0.5 - h, h}, vec2.T{1, 0}},
+		)
+	}
+	for _, curve := range curves {
+		for _, end := range []float32{1e-3, 0.1, 0.5, 1, 2} {
+			want := integratedLength(&curve, end)
+			if got := curve.Length(end); !(math.Abs(got-want) <= 1e-6*want) {
+				t.Errorf("%v: Length(%v) = %v, want %v", curve, end, got, want)
+			}
+		}
+	}
+}
+
+// integratedLength integrates the speed of the curve
+// from 0 to end in float64 with the midpoint rule.
+func integratedLength(curve *T, end float32) float32 {
+	const steps = 20_000
+	var d0, d1 [2]float64
+	for i := range d0 {
+		p0, p1, p2 := float64(curve.P0[i]), float64(curve.P1[i]), float64(curve.P2[i])
+		d0[i] = 2 * (p1 - p0)
+		d1[i] = 2 * (p2 - p1)
+	}
+	var sum float64
+	for i := range steps {
+		u := float64(end) * (float64(i) + 0.5) / steps
+		sum += stdmath.Hypot(d0[0]+(d1[0]-d0[0])*u, d0[1]+(d1[1]-d0[1])*u)
+	}
+	return float32(sum * float64(end) / steps)
 }

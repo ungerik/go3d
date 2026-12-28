@@ -156,8 +156,8 @@ func TestTranspose(t *testing.T) {
 	original := m
 	m.Transpose()
 
-	for i := 0; i < 4; i++ {
-		for j := 0; j < 4; j++ {
+	for i := range 4 {
+		for j := range 4 {
 			if m[i][j] != original[j][i] {
 				t.Errorf("Transpose failed at [%d][%d]: got %f, want %f", i, j, m[i][j], original[j][i])
 			}
@@ -178,8 +178,8 @@ func TestParseAndString(t *testing.T) {
 		t.Errorf("Parse() of String() failed: %v", err)
 	}
 
-	for i := 0; i < 4; i++ {
-		for j := 0; j < 4; j++ {
+	for i := range 4 {
+		for j := range 4 {
 			if math.Abs(m[i][j]-m2[i][j]) > EPSILON {
 				t.Errorf("Parse/String roundtrip failed at [%d][%d]", i, j)
 			}
@@ -189,8 +189,8 @@ func TestParseAndString(t *testing.T) {
 
 func TestIdentity(t *testing.T) {
 	// Identity matrix should have 1s on diagonal, 0s elsewhere
-	for i := 0; i < 4; i++ {
-		for j := 0; j < 4; j++ {
+	for i := range 4 {
+		for j := range 4 {
 			expected := 0.0
 			if i == j {
 				expected = 1.0
@@ -204,8 +204,8 @@ func TestIdentity(t *testing.T) {
 
 func TestZero(t *testing.T) {
 	// Zero matrix should have all 0s
-	for i := 0; i < 4; i++ {
-		for j := 0; j < 4; j++ {
+	for i := range 4 {
+		for j := range 4 {
 			if Zero[i][j] != 0 {
 				t.Errorf("Zero matrix incorrect at [%d][%d]: got %f, want 0", i, j, Zero[i][j])
 			}
@@ -214,8 +214,8 @@ func TestZero(t *testing.T) {
 }
 
 func mat4ApproxEqual(a, b *T, eps float64) bool {
-	for col := 0; col < 4; col++ {
-		for row := 0; row < 4; row++ {
+	for col := range 4 {
+		for row := range 4 {
 			if math.Abs(a[col][row]-b[col][row]) > eps {
 				return false
 			}
@@ -530,7 +530,7 @@ func TestMulVec3VsMulVec3WVsMulVec4(t *testing.T) {
 	// MulVec4 computes M * (1, 2, 3, 1) = (12, 26, 42, 4) without dividing by w.
 	got4 := m.MulVec4(&v4)
 	want4 := vec4.T{12, 26, 42, 4}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if math.Abs(got4[i]-want4[i]) > EPSILON {
 			t.Errorf("MulVec4 = %v, want %v", got4, want4)
 			break

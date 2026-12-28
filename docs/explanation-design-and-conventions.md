@@ -46,7 +46,7 @@ In Go, passing a `mat4.T` (64 bytes in `float32`, 128 bytes in `float64`) by val
 2. **Pointer receivers and pointer arguments**: Functions take `*T` (e.g. `vec3.Dot(&a, &b)`) to avoid copying structs into registers/stack frames.
 3. **Verb tense distinguishes mutation from copying**:
    - **Present tense** mutates the receiver in-place and returns `*T` for chaining: `v.Add(&other).Scale(2)`.
-   - **Past tense** returns a new value copy without mutating the receiver: `v2 := v.Added(&other).Scaled(2)`.
+   - **Past tense** returns a new value copy without mutating the receiver: `v1 := v.Added(&other); v2 := v1.Scaled(2)`.
 
 ### Trade-offs
 
@@ -112,7 +112,7 @@ Column-major storage: mat[col][row]
 
 ## Dual Precision (`float32` + `math32` vs `float64`) and `unsafe` Slice Views
 
-- **Why `github.com/chewxy/math32`:** Go's standard `math` package only operates on `float64`. Converting back and forth for `float32` trig/sqrt adds overhead; `math32` computes directly in `float32`.
+- **Why `github.com/chewxy/math32`:** Go's standard `math` package only operates on `float64`. Converting back and forth for `float32` trigonometry adds overhead; `math32` computes directly in `float32`. Square roots are the exception: `internal/float32math.Sqrt` wraps the standard `math.Sqrt`, because the compiler replaces that conversion with a single inlined `float32` instruction on most CPUs.
 - **Why `*_unsafe.go` vs `*_safe.go`:** Under default builds (`!netgo`), `mat2/mat3/mat4.Array()` and `Slice()` cast `unsafe.Pointer(mat)` to `*[N]F` with zero allocations. Passing `-tags netgo` selects `*_safe.go`, which allocates a safe copy for restricted environments (such as App Engine / pure-Go sandboxes).
 
 ## Related

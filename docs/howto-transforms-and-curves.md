@@ -4,7 +4,7 @@ Task-oriented recipes for the most common `go3d` workflows: Model-View-Projectio
 
 ## Prerequisites
 
-- Go 1.23+
+- Go 1.26+
 - `go get github.com/ungerik/go3d`
 - Familiarity with Go packages and basic 3D coordinates (see [Getting Started Tutorial](./tutorial-getting-started.md) if you are new to `go3d`).
 

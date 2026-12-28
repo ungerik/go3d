@@ -328,9 +328,25 @@ func Slerp(a, b *T, t float64) T {
 	return q.Normalized()
 }
 
+// rescaledVec3 returns vec multiplied by the power of two that brings
+// its largest absolute component into the range [0.5, 1).
+// A power of two adds no rounding errors.
+func rescaledVec3(vec *vec3.T) vec3.T {
+	_, exp := math.Frexp(max(math.Abs(vec[0]), math.Abs(vec[1]), math.Abs(vec[2])))
+	return vec3.T{math.Ldexp(vec[0], -exp), math.Ldexp(vec[1], -exp), math.Ldexp(vec[2], -exp)}
+}
+
 // Vec3Diff returns the rotation quaternion from vector a to vector b.
 func Vec3Diff(a, b *vec3.T) T {
-	normAB := math.Sqrt(a.LengthSqr() * b.LengthSqr())
+	lenSqrA, lenSqrB := a.LengthSqr(), b.LengthSqr()
+	if min(lenSqrA, lenSqrB) < 1e-150 || max(lenSqrA, lenSqrB) > 1e150 {
+		// Only the directions matter, so rescale the vectors
+		// to keep the products below from overflowing or underflowing.
+		rescaledA, rescaledB := rescaledVec3(a), rescaledVec3(b)
+		a, b = &rescaledA, &rescaledB
+		lenSqrA, lenSqrB = a.LengthSqr(), b.LengthSqr()
+	}
+	normAB := math.Sqrt(lenSqrA * lenSqrB)
 	if normAB == 0 {
 		return Ident
 	}

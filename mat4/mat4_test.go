@@ -142,8 +142,7 @@ func BenchmarkAssignMul(b *testing.B) {
 	m1 := TEST_MATRIX1
 	m2 := TEST_MATRIX2
 	var mMult T
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		mMult.AssignMul(&m1, &m2)
 	}
 }
@@ -151,8 +150,7 @@ func BenchmarkAssignMul(b *testing.B) {
 func BenchmarkMultMatrix(b *testing.B) {
 	m1 := TEST_MATRIX1
 	m2 := TEST_MATRIX2
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		m1.MultMatrix(&m2)
 	}
 }
@@ -174,8 +172,7 @@ func TestMulVec4vsTransformVec4(t *testing.T) {
 
 func BenchmarkMulVec4(b *testing.B) {
 	m1 := TEST_MATRIX1
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		v := vec4.T{1, 1.5, 2, 2.5}
 		v_1 := m1.MulVec4(&v)
 		m1.MulVec4(&v_1)
@@ -184,8 +181,7 @@ func BenchmarkMulVec4(b *testing.B) {
 
 func BenchmarkTransformVec4(b *testing.B) {
 	m1 := TEST_MATRIX1
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		v := vec4.T{1, 1.5, 2, 2.5}
 		m1.TransformVec4(&v)
 		m1.TransformVec4(&v)
@@ -218,8 +214,7 @@ func BenchmarkMulAddVec4_PassByPointer(b *testing.B) {
 	m1 := TEST_MATRIX1
 	m2 := TEST_MATRIX2
 	var v1 vec4.T
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		v := vec4.T{1, 1.5, 2, 2.5}
 		m1.TransformVec4(&v)
 		m2.TransformVec4(&v)
@@ -233,8 +228,7 @@ func BenchmarkMulAddVec4_PassByValue(b *testing.B) {
 	m1 := TEST_MATRIX1
 	m2 := TEST_MATRIX2
 	var v1 vec4.T
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		v := vec4.T{1, 1.5, 2, 2.5}
 		m1.TransformVec4_PassByValue(v)
 		m2.TransformVec4_PassByValue(v)
@@ -269,8 +263,8 @@ func TestIsZeroEps(t *testing.T) {
 }
 
 func mat4ApproxEqual(a, b *T, eps float32) bool {
-	for col := 0; col < 4; col++ {
-		for row := 0; row < 4; row++ {
+	for col := range 4 {
+		for row := range 4 {
 			if math.Abs(a[col][row]-b[col][row]) > eps {
 				return false
 			}
@@ -587,7 +581,7 @@ func TestMulVec3VsMulVec3WVsMulVec4(t *testing.T) {
 	// MulVec4 computes M * (1, 2, 3, 1) = (12, 26, 42, 4) without dividing by w.
 	got4 := m.MulVec4(&v4)
 	want4 := vec4.T{12, 26, 42, 4}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if math.Abs(got4[i]-want4[i]) > EPSILON {
 			t.Errorf("MulVec4 = %v, want %v", got4, want4)
 			break
@@ -613,5 +607,12 @@ func TestMulVec3VsMulVec3WVsMulVec4(t *testing.T) {
 	want3W0 := vec3.T{2, 6, 12}
 	if !got3W0.PracticallyEquals(&want3W0, EPSILON) {
 		t.Errorf("MulVec3W(v, 0) = %v, want %v", got3W0, want3W0)
+	}
+}
+
+func BenchmarkInverted(b *testing.B) {
+	m := TEST_MATRIX1
+	for b.Loop() {
+		m.Inverted()
 	}
 }

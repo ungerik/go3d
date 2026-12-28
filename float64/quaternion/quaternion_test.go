@@ -439,3 +439,35 @@ func TestHamiltonProductAndConjugate(t *testing.T) {
 		t.Errorf("Invert() = %v, want conjugate %v", qCopy, wantConj)
 	}
 }
+
+func TestVec3DiffExtremeLengths(t *testing.T) {
+	const eps = 1e-12
+	lengths := []float64{1e-310, 1e-100, 1, 1e100, 1e300}
+	for _, lengthA := range lengths {
+		for _, lengthB := range lengths {
+			a := vec3.T{lengthA, 0, 0}
+			for _, want := range []vec3.T{
+				{1, 0, 0},
+				{0, 1, 0},
+				{0, 0.6, -0.8},
+				{-0.6, 0.8, 0},
+				{-1, 0, 0},
+			} {
+				b := want.Scaled(lengthB)
+				q := Vec3Diff(&a, &b)
+				got := q.RotatedVec3(&vec3.UnitX)
+				// Tiny lengths are subnormal numbers with fewer digits
+				allowed := float64(eps)
+				if lengthB == 1e-310 {
+					allowed = 1e-4
+				}
+				if !got.PracticallyEquals(&want, allowed) {
+					t.Errorf("Vec3Diff(%v, %v) rotates UnitX to %v, want %v", a, b, got, want)
+				}
+			}
+			if got := Vec3Diff(&a, &vec3.T{}); got != Ident {
+				t.Errorf("Vec3Diff(%v, zero) = %v, want Ident", a, got)
+			}
+		}
+	}
+}

@@ -43,8 +43,8 @@ func From(other generic.T) T {
 	} else if !((cols == 2 && rows == 2) || (cols == 3 && rows == 3)) {
 		panic("Unsupported type")
 	}
-	for col := 0; col < cols; col++ {
-		for row := 0; row < rows; row++ {
+	for col := range cols {
+		for row := range rows {
 			r[col][row] = other.Get(col, row)
 		}
 	}
@@ -516,27 +516,6 @@ func (mat *T) Adjugated() T {
 	result := *mat
 	result.Adjugate()
 	return result
-}
-
-// returns a 3x3 matrix without the i-th column and j-th row
-func (mat *T) maskedBlock(blockI, blockJ int) *mat2.T {
-	var m mat2.T
-	m_i := 0
-	for i := 0; i < 3; i++ {
-		if i == blockI {
-			continue
-		}
-		m_j := 0
-		for j := 0; j < 3; j++ {
-			if j == blockJ {
-				continue
-			}
-			m[m_i][m_j] = mat[i][j]
-			m_j++
-		}
-		m_i++
-	}
-	return &m
 }
 
 // Invert inverts the given matrix in place. Returns an error if the matrix is singular.

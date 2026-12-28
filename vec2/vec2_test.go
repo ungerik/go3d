@@ -494,13 +494,13 @@ func TestRotate90Deg(t *testing.T) {
 
 	// Four 90-degree rotations return the original vector.
 	orig := v
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		v.Rotate90DegLeft()
 	}
 	if v != orig {
 		t.Errorf("4x Rotate90DegLeft() = %v, want %v", v, orig)
 	}
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		v.Rotate90DegRight()
 	}
 	if v != orig {
@@ -703,5 +703,59 @@ func TestLengthAndNormalize(t *testing.T) {
 	want := T{0.6, -0.8}
 	if !v.PracticallyEquals(&want, eps) {
 		t.Errorf("Normalize() = %v, want %v", v, want)
+	}
+}
+
+// TestAnglesOfExtremeLengths checks lengths whose squares overflow float32.
+func TestAnglesOfExtremeLengths(t *testing.T) {
+	const eps = 1e-6
+	for _, length := range []float32{1, 1e10, 1e38} {
+		for _, otherLength := range []float32{1, 1e10, 1e38} {
+			a := T{length, 0}
+			for _, test := range []struct {
+				name                 string
+				b                    T
+				sinus, cosine, angle float32
+			}{
+				{"parallel", T{otherLength, 0}, 0, 1, 0},
+				{"45 degrees", T{otherLength, otherLength}, math.Sqrt2 / 2, math.Sqrt2 / 2, math.Pi / 4},
+				{"orthogonal", T{0, otherLength}, 1, 0, math.Pi / 2},
+				{"opposite", T{-otherLength, 0}, 0, -1, math.Pi},
+			} {
+				if got := Sinus(&a, &test.b); !PracticallyEquals(got, test.sinus, eps) {
+					t.Errorf("Sinus(%v, %v) = %v, want %v (%s)", a, test.b, got, test.sinus, test.name)
+				}
+				if got := Cosine(&a, &test.b); !PracticallyEquals(got, test.cosine, eps) {
+					t.Errorf("Cosine(%v, %v) = %v, want %v (%s)", a, test.b, got, test.cosine, test.name)
+				}
+				if got := Angle(&a, &test.b); !PracticallyEquals(got, test.angle, eps) {
+					t.Errorf("Angle(%v, %v) = %v, want %v (%s)", a, test.b, got, test.angle, test.name)
+				}
+			}
+		}
+		// Zero vectors have no direction
+		a, zero := T{length, length}, T{}
+		if got := Sinus(&a, &zero); got != 0 {
+			t.Errorf("Sinus(%v, zero) = %v, want 0", a, got)
+		}
+		if got := Cosine(&zero, &a); got != 0 {
+			t.Errorf("Cosine(zero, %v) = %v, want 0", a, got)
+		}
+	}
+}
+
+// TestAnglesOfLongAndShortVectors checks a pair where only
+// the squared length of the short vector is out of range.
+func TestAnglesOfLongAndShortVectors(t *testing.T) {
+	const eps = 1e-6
+	long, short := T{1e19, 0}, T{1e-23, 1e-23}
+	if got := Sinus(&long, &short); !PracticallyEquals(got, math.Sqrt2/2, eps) {
+		t.Errorf("Sinus = %v, want %v", got, math.Sqrt2/2)
+	}
+	if got := Cosine(&short, &long); !PracticallyEquals(got, math.Sqrt2/2, eps) {
+		t.Errorf("Cosine = %v, want %v", got, math.Sqrt2/2)
+	}
+	if got := Angle(&long, &short); !PracticallyEquals(got, math.Pi/4, eps) {
+		t.Errorf("Angle = %v, want %v", got, math.Pi/4)
 	}
 }

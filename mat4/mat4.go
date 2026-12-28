@@ -6,6 +6,7 @@ import (
 
 	math "github.com/chewxy/math32"
 	"github.com/ungerik/go3d/generic"
+	"github.com/ungerik/go3d/internal/float32math"
 	"github.com/ungerik/go3d/mat2"
 	"github.com/ungerik/go3d/mat3"
 	"github.com/ungerik/go3d/quaternion"
@@ -37,8 +38,8 @@ func From(other generic.T) T {
 	if !((cols == 2 && rows == 2) || (cols == 3 && rows == 3) || (cols == 4 && rows == 4)) {
 		panic("Unsupported type")
 	}
-	for col := 0; col < cols; col++ {
-		for row := 0; row < rows; row++ {
+	for col := range cols {
+		for row := range rows {
 			r[col][row] = other.Get(col, row)
 		}
 	}
@@ -325,7 +326,7 @@ func (mat *T) Quaternion() quaternion.T {
 	// Pick the largest diagonal element to avoid division by small numbers
 	if tr > 0 {
 		// w is the largest component
-		s := math.Sqrt(tr + 1)
+		s := float32math.Sqrt(tr + 1)
 		w := s * 0.5
 		s = 0.5 / s
 		q = quaternion.T{
@@ -336,7 +337,7 @@ func (mat *T) Quaternion() quaternion.T {
 		}
 	} else if mat[0][0] > mat[1][1] && mat[0][0] > mat[2][2] {
 		// x is the largest component
-		s := math.Sqrt(1 + mat[0][0] - mat[1][1] - mat[2][2])
+		s := float32math.Sqrt(1 + mat[0][0] - mat[1][1] - mat[2][2])
 		x := s * 0.5
 		s = 0.5 / s
 		q = quaternion.T{
@@ -347,7 +348,7 @@ func (mat *T) Quaternion() quaternion.T {
 		}
 	} else if mat[1][1] > mat[2][2] {
 		// y is the largest component
-		s := math.Sqrt(1 + mat[1][1] - mat[0][0] - mat[2][2])
+		s := float32math.Sqrt(1 + mat[1][1] - mat[0][0] - mat[2][2])
 		y := s * 0.5
 		s = 0.5 / s
 		q = quaternion.T{
@@ -358,7 +359,7 @@ func (mat *T) Quaternion() quaternion.T {
 		}
 	} else {
 		// z is the largest component
-		s := math.Sqrt(1 + mat[2][2] - mat[0][0] - mat[1][1])
+		s := float32math.Sqrt(1 + mat[2][2] - mat[0][0] - mat[1][1])
 		z := s * 0.5
 		s = 0.5 / s
 		q = quaternion.T{
@@ -741,8 +742,8 @@ func (mat *T) Transpose3x3() *T {
 // Adjugate computes the adjugate of this matrix and returns mat
 func (mat *T) Adjugate() *T {
 	matOrig := *mat
-	for i := 0; i < 4; i++ {
-		for j := 0; j < 4; j++ {
+	for i := range 4 {
+		for j := range 4 {
 			// - 1 for odd i+j, 1 for even i+j
 			sign := float32(((i+j)%2)*-2 + 1)
 			mat[i][j] = matOrig.maskedBlock(i, j).Determinant() * sign
@@ -758,16 +759,16 @@ func (mat *T) Adjugated() T {
 	return result
 }
 
-// returns a 3x3 matrix without the i-th column and j-th row
+// maskedBlock returns a 3x3 matrix without column blockI and row blockJ.
 func (mat *T) maskedBlock(blockI, blockJ int) *mat3.T {
 	var m mat3.T
 	m_i := 0
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if i == blockI {
 			continue
 		}
 		m_j := 0
-		for j := 0; j < 4; j++ {
+		for j := range 4 {
 			if j == blockJ {
 				continue
 			}

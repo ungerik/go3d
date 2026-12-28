@@ -156,14 +156,6 @@ func TestDeterminant_1(t *testing.T) {
 	}
 }
 
-func TestMaskedBlock(t *testing.T) {
-	m := row123Changed
-	blockedExpected := mat2.T{vec2.T{5, 2}, vec2.T{6, 7}}
-	if blocked := m.maskedBlock(0, 0); *blocked != blockedExpected {
-		t.Errorf("Did not block 0,0 correctly: %#v", blocked)
-	}
-}
-
 func TestAdjugate(t *testing.T) {
 	adj := row123Changed
 
@@ -260,8 +252,7 @@ func BenchmarkAssignMul(b *testing.B) {
 	m1 := testMatrix1
 	m2 := testMatrix2
 	var mMult T
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		mMult.AssignMul(&m1, &m2)
 	}
 }
@@ -529,5 +520,12 @@ func TestAssignCoordinateSystemAndIsReflective(t *testing.T) {
 	m.AssignCoordinateSystem(&x, &y, &negZ)
 	if !m.IsReflective() {
 		t.Errorf("left-handed basis reported IsReflective() = false")
+	}
+}
+
+func BenchmarkInverted(b *testing.B) {
+	m := testMatrix1
+	for b.Loop() {
+		m.Inverted()
 	}
 }

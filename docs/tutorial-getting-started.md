@@ -4,7 +4,7 @@ In this tutorial, you will build a small Go program that manipulates 3D vectors,
 
 ## What You'll Need
 
-- Go 1.23 or newer (`go version`)
+- Go 1.26 or newer (`go version`)
 - A terminal and text editor
 
 ---
@@ -110,7 +110,7 @@ Expected output:
 
 ```text
 original: [1 0 0]
-rotated:  [0.000 0.000 -1.000]
+rotated:  [-0.000 0.000 -1.000]
 ```
 
 ---

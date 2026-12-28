@@ -3,7 +3,10 @@
 Performance-oriented 3D math library for Go, optimized for graphics programming, game development, and scientific computing.
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/ungerik/go3d.svg)](https://pkg.go.dev/github.com/ungerik/go3d)
-[![Go Report Card](https://goreportcard.com/badge/github.com/ungerik/go3d)](https://goreportcard.com/report/github.com/ungerik/go3d)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/ungerik/go3d)](./go.mod)
+[![Gosec](https://github.com/ungerik/go3d/actions/workflows/gosec.yml/badge.svg?branch=master)](https://github.com/ungerik/go3d/actions/workflows/gosec.yml)
+[![License](https://img.shields.io/github/license/ungerik/go3d)](./LICENSE)
+[![Last Commit](https://img.shields.io/github/last-commit/ungerik/go3d)](https://github.com/ungerik/go3d/commits/master)
 
 ## Features
 
@@ -28,6 +31,8 @@ Full documentation is organized under [`docs/`](./docs/) following the Diataxis 
 
 ## Installation
 
+Requires Go 1.26 or newer.
+
 ```bash
 go get github.com/ungerik/go3d
 ```
@@ -38,10 +43,12 @@ go get github.com/ungerik/go3d
 package main
 
 import (
-    "github.com/ungerik/go3d/vec3"
+    "fmt"
+
+    math "github.com/chewxy/math32"
     "github.com/ungerik/go3d/mat4"
     "github.com/ungerik/go3d/quaternion"
-    math "github.com/chewxy/math32"
+    "github.com/ungerik/go3d/vec3"
 )
 
 func main() {
@@ -62,6 +69,8 @@ func main() {
     // Quaternions for rotations
     q := quaternion.FromYAxisAngle(math.Pi / 4)  // 45° around Y
     rotated := q.RotatedVec3(&a)
+
+    fmt.Println(c, rotated)
 }
 ```
 
@@ -107,7 +116,7 @@ This library uses [github.com/chewxy/math32](https://github.com/chewxy/math32) f
 import math "github.com/chewxy/math32"
 ```
 
-The math32 package provides float32 versions of Go's standard `math` library functions, offering better performance for float32-based graphics calculations compared to converting to/from float64.
+The math32 package provides float32 versions of Go's standard `math` library functions, offering better performance for float32-based graphics calculations compared to converting to/from float64. Square roots are the exception: `go3d` uses `float32(math.Sqrt(float64(x)))` from the standard library, which the compiler turns into a single inlined float32 instruction on most CPUs.
 
 ## Core Concepts
 
@@ -271,7 +280,8 @@ import "github.com/ungerik/go3d/float64/vec3"
 v.Scale(2).Add(&other)
 
 // ✗ Less efficient: Creates copies
-result := v.Scaled(2).Added(&other)
+scaled := v.Scaled(2)
+result := scaled.Added(&other)
 ```
 
 ### 3. Use LengthSqr for Comparisons
@@ -473,7 +483,7 @@ Performance comparison (see `mat4/mat4_test.go`):
 
 ```bash
 cd mat4
-go test -bench=BenchmarkMulAddVec4_PassBy*
+go test -bench='BenchmarkMulAddVec4_PassBy.*'
 ```
 
 ## Contributing

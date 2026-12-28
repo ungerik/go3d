@@ -826,3 +826,50 @@ func TestHamiltonProductAndConjugate(t *testing.T) {
 		t.Errorf("Invert() = %v, want conjugate %v", qCopy, wantConj)
 	}
 }
+
+func TestVec3DiffExtremeLengths(t *testing.T) {
+	const eps = 1e-6
+	lengths := []float32{1e-40, 1e-12, 1, 1e10, 1e38}
+	for _, lengthA := range lengths {
+		for _, lengthB := range lengths {
+			a := vec3.T{lengthA, 0, 0}
+			for _, want := range []vec3.T{
+				{1, 0, 0},
+				{0, 1, 0},
+				{0, 0.6, -0.8},
+				{-0.6, 0.8, 0},
+				{-1, 0, 0},
+			} {
+				b := want.Scaled(lengthB)
+				q := Vec3Diff(&a, &b)
+				got := q.RotatedVec3(&vec3.UnitX)
+				// Tiny lengths are subnormal numbers with fewer digits
+				allowed := float32(eps)
+				if lengthB == 1e-40 {
+					allowed = 1e-4
+				}
+				if !got.PracticallyEquals(&want, allowed) {
+					t.Errorf("Vec3Diff(%v, %v) rotates UnitX to %v, want %v", a, b, got, want)
+				}
+			}
+			if got := Vec3Diff(&a, &vec3.T{}); got != Ident {
+				t.Errorf("Vec3Diff(%v, zero) = %v, want Ident", a, got)
+			}
+		}
+	}
+}
+
+// TestVec3DiffScalingKeepsPrecision checks that the result for almost
+// opposite vectors does not depend on their lengths.
+func TestVec3DiffScalingKeepsPrecision(t *testing.T) {
+	a, b := vec3.T{1, 0, 0}, vec3.T{-100, 0.14189, 0}
+	want := Vec3Diff(&a, &b)
+	for _, exp := range []int{-100, -40, 40, 100} {
+		scaledA := a.Scaled(math.Ldexp(1, exp))
+		for _, v := range []*vec3.T{&a, &scaledA} {
+			if got := Vec3Diff(v, &b); got != want {
+				t.Errorf("Vec3Diff(%v, %v) = %v, want %v", v, b, got, want)
+			}
+		}
+	}
+}
