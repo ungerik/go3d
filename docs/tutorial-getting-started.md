@@ -110,7 +110,7 @@ Expected output:
 
 ```text
 original: [1 0 0]
-rotated:  [0.000 0.000 -1.000]
+rotated:  [-0.000 0.000 -1.000]
 ```
 
 ---

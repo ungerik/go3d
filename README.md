@@ -31,6 +31,8 @@ Full documentation is organized under [`docs/`](./docs/) following the Diataxis 
 
 ## Installation
 
+Requires Go 1.26 or newer.
+
 ```bash
 go get github.com/ungerik/go3d
 ```
@@ -41,10 +43,12 @@ go get github.com/ungerik/go3d
 package main
 
 import (
-    "github.com/ungerik/go3d/vec3"
+    "fmt"
+
+    math "github.com/chewxy/math32"
     "github.com/ungerik/go3d/mat4"
     "github.com/ungerik/go3d/quaternion"
-    math "github.com/chewxy/math32"
+    "github.com/ungerik/go3d/vec3"
 )
 
 func main() {
@@ -65,6 +69,8 @@ func main() {
     // Quaternions for rotations
     q := quaternion.FromYAxisAngle(math.Pi / 4)  // 45° around Y
     rotated := q.RotatedVec3(&a)
+
+    fmt.Println(c, rotated)
 }
 ```
 
@@ -274,7 +280,8 @@ import "github.com/ungerik/go3d/float64/vec3"
 v.Scale(2).Add(&other)
 
 // ✗ Less efficient: Creates copies
-result := v.Scaled(2).Added(&other)
+scaled := v.Scaled(2)
+result := scaled.Added(&other)
 ```
 
 ### 3. Use LengthSqr for Comparisons
@@ -476,7 +483,7 @@ Performance comparison (see `mat4/mat4_test.go`):
 
 ```bash
 cd mat4
-go test -bench=BenchmarkMulAddVec4_PassBy*
+go test -bench='BenchmarkMulAddVec4_PassBy.*'
 ```
 
 ## Contributing

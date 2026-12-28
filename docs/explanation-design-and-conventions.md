@@ -46,7 +46,7 @@ In Go, passing a `mat4.T` (64 bytes in `float32`, 128 bytes in `float64`) by val
 2. **Pointer receivers and pointer arguments**: Functions take `*T` (e.g. `vec3.Dot(&a, &b)`) to avoid copying structs into registers/stack frames.
 3. **Verb tense distinguishes mutation from copying**:
    - **Present tense** mutates the receiver in-place and returns `*T` for chaining: `v.Add(&other).Scale(2)`.
-   - **Past tense** returns a new value copy without mutating the receiver: `v2 := v.Added(&other).Scaled(2)`.
+   - **Past tense** returns a new value copy without mutating the receiver: `v1 := v.Added(&other); v2 := v1.Scaled(2)`.
 
 ### Trade-offs
 
