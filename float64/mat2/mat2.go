@@ -32,14 +32,11 @@ func From(other generic.T) T {
 	r := Ident
 	cols := other.Cols()
 	rows := other.Rows()
-	if (cols == 3 && rows == 3) || (cols == 4 && rows == 4) {
-		cols = 2
-		rows = 2
-	} else if !(cols == 2 && rows == 2) {
+	if !((cols == 2 && rows == 2) || (cols == 3 && rows == 3) || (cols == 4 && rows == 4)) {
 		panic("Unsupported type")
 	}
-	for col := range cols {
-		for row := range rows {
+	for col := range r {
+		for row := range r[col] {
 			r[col][row] = other.Get(col, row)
 		}
 	}

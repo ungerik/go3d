@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/ungerik/go3d/float64/generic"
 	"github.com/ungerik/go3d/float64/vec2"
 )
 
@@ -324,5 +325,38 @@ func TestArrayAndSliceColumnMajor(t *testing.T) {
 		if sl[i] != w {
 			t.Errorf("Slice()[%d] = %v, want %v", i, sl[i], w)
 		}
+	}
+}
+
+// matrixStub is a generic.T with any number of columns and rows
+// where every element is 10*col + row.
+type matrixStub struct {
+	generic.T
+	cols, rows int
+}
+
+func (m matrixStub) Cols() int { return m.cols }
+
+func (m matrixStub) Rows() int { return m.rows }
+
+func (m matrixStub) Get(col, row int) float64 { return float64(10*col + row) }
+
+func TestFrom(t *testing.T) {
+	want := T{vec2.T{0, 1}, vec2.T{10, 11}}
+	for _, size := range []int{2, 3, 4} {
+		if got := From(matrixStub{cols: size, rows: size}); got != want {
+			t.Errorf("From %dx%d matrix = %v, want %v", size, size, got, want)
+		}
+	}
+
+	for _, m := range []matrixStub{{cols: 1, rows: 1}, {cols: 1, rows: 2}, {cols: 2, rows: 3}, {cols: 5, rows: 5}} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("From %dx%d matrix did not panic", m.cols, m.rows)
+				}
+			}()
+			From(m)
+		}()
 	}
 }
