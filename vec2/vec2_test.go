@@ -782,6 +782,12 @@ func TestAngleSmallAndNearPi(t *testing.T) {
 				t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, math.Pi-angle)
 			}
 		}
+		// The products of the cross product don't cancel exactly for vectors
+		// that are not on an axis, so only the absolute error is small.
+		a, b := T{0.6, 0.8}, T{0.6*cos - 0.8*sin, 0.8*cos + 0.6*sin}
+		if got := Angle(&a, &b); !(math.Abs(got-angle) <= eps) {
+			t.Errorf("Angle(%v, %v) = %v, want %v", a, b, got, angle)
+		}
 	}
 }
 
