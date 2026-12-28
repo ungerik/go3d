@@ -85,52 +85,52 @@ func Tangent(p0, p1, p2 *vec2.T, t float64) vec2.T {
 	return result
 }
 
-// Length returns the exact arc length of a quadratic bezier spline from p0 to t (0,1).
+// Length returns the arc length of a quadratic bezier spline from p0 to t (0,1).
 func Length(p0, p1, p2 *vec2.T, t float64) float64 {
 	if t <= 0 {
 		return 0
 	}
-	ax := p0[0] - 2*p1[0] + p2[0]
-	ay := p0[1] - 2*p1[1] + p2[1]
-	bx := 2*p1[0] - 2*p0[0]
-	by := 2*p1[1] - 2*p0[1]
+	// The derivative of the spline is B'(u) = 2*u*d + e
+	d := vec2.T{p0[0] - 2*p1[0] + p2[0], p0[1] - 2*p1[1] + p2[1]}
+	e := vec2.T{2 * (p1[0] - p0[0]), 2 * (p1[1] - p0[1])}
 
-	a := 4 * (ax*ax + ay*ay)
-	b := 4 * (ax*bx + ay*by)
-	c := bx*bx + by*by
+	// The squared speed is ||B'(u)||^2 = a*u*u + b*u + c
+	a := 4 * d.LengthSqr()
+	b := 4 * vec2.Dot(&d, &e)
+	c := e.LengthSqr()
 
-	if a == 0 {
-		return t * math.Sqrt(c)
-	}
-
-	sa := math.Sqrt(a)
-	disc := 4*a*c - b*b
-	if disc <= 1e-12*a*c {
-		// Collinear control points: ||B'(u)|| = sqrt(a) * |u - u0|
-		u0 := -b / (2 * a)
-		if u0 > 0 && u0 < t {
-			return sa * (0.5*u0*u0 + 0.5*(t-u0)*(t-u0))
+	if a*t*t <= 0.01*c {
+		// The speed is constant or changes only slightly.
+		// The closed form below would subtract almost equal numbers,
+		// but the speed is so smooth that 5-point Gauss-Legendre
+		// quadrature is exact up to rounding.
+		const (
+			node1, weight1 = 0.5384693101056831, 0.4786286704993665
+			node2, weight2 = 0.9061798459386640, 0.2369268850561891
+			weight0        = 0.5688888888888889
+		)
+		halfT := 0.5 * t
+		speed := func(node float64) float64 {
+			u := halfT * (1 + node)
+			return math.Sqrt((a*u+b)*u + c)
 		}
-		return sa * math.Abs(0.5*t*t-u0*t)
+		return halfT * (weight0*speed(0) +
+			weight1*(speed(-node1)+speed(node1)) +
+			weight2*(speed(-node2)+speed(node2)))
 	}
 
-	st := math.Sqrt(a*t*t + b*t + c)
-	s0 := math.Sqrt(c)
-	bt := 2*a*t + b
-
-	term1 := (bt*st - b*s0) / (4 * a)
-
-	var argT, arg0 float64
-	if bt >= 0 {
-		argT = 2*sa*st + bt
-	} else {
-		argT = disc / (2*sa*st - bt)
+	// With the parameter u0 of the slowest point,
+	// the speed is sqrt(a) * sqrt((u-u0)^2 + k*k).
+	// k is 0 if the control points are collinear.
+	// The cross product gives k without the cancellation of 4*a*c - b*b.
+	u0 := -b / (2 * a)
+	k := 2 * math.Abs(vec2.Cross(&d, &e)) / a
+	integral := func(x float64) float64 {
+		sum := x * math.Sqrt(x*x+k*k)
+		if k*k > 0 {
+			sum += k * k * math.Asinh(x/k)
+		}
+		return 0.5 * sum
 	}
-	if b >= 0 {
-		arg0 = 2*sa*s0 + b
-	} else {
-		arg0 = disc / (2*sa*s0 - b)
-	}
-	term2 := (disc / (8 * a * sa)) * math.Log(argT/arg0)
-	return term1 + term2
+	return math.Sqrt(a) * (integral(t-u0) - integral(-u0))
 }

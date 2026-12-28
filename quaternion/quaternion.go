@@ -331,10 +331,20 @@ func Slerp(a, b *T, t float32) T {
 
 // Vec3Diff returns the rotation quaternion from vector a to vector b.
 func Vec3Diff(a, b *vec3.T) T {
-	normAB := float32math.Sqrt(a.LengthSqr() * b.LengthSqr())
-	if normAB == 0 {
-		return Ident
+	lenSqrA, lenSqrB := a.LengthSqr(), b.LengthSqr()
+	if min(lenSqrA, lenSqrB) < 1e-15 || max(lenSqrA, lenSqrB) > 1e15 {
+		// Only the directions matter, so divide by the largest components
+		// to keep the products below from overflowing or underflowing.
+		maxA := max(math.Abs(a[0]), math.Abs(a[1]), math.Abs(a[2]))
+		maxB := max(math.Abs(b[0]), math.Abs(b[1]), math.Abs(b[2]))
+		if maxA == 0 || maxB == 0 {
+			return Ident
+		}
+		a = &vec3.T{a[0] / maxA, a[1] / maxA, a[2] / maxA}
+		b = &vec3.T{b[0] / maxB, b[1] / maxB, b[2] / maxB}
+		lenSqrA, lenSqrB = a.LengthSqr(), b.LengthSqr()
 	}
+	normAB := float32math.Sqrt(lenSqrA * lenSqrB)
 	dot := vec3.Dot(a, b)
 
 	// Handle opposite vectors (dot product near -normAB)

@@ -288,11 +288,28 @@ func Cross(a, b *T) T {
 	}
 }
 
+// dividedByMaxAbs returns the vector divided by its largest absolute component,
+// so that squares of the result can't overflow. A zero vector is returned unchanged.
+func (vec *T) dividedByMaxAbs() T {
+	maxAbs := max(math.Abs(vec[0]), math.Abs(vec[1]), math.Abs(vec[2]))
+	if maxAbs == 0 {
+		return *vec
+	}
+	return T{vec[0] / maxAbs, vec[1] / maxAbs, vec[2] / maxAbs}
+}
+
 // Sinus returns the sinus value of the (shortest/smallest) angle between the two vectors a and b.
 // The returned sine value is in the range 0.0 ≤ value ≤ 1.0.
 // The angle is always considered to be in the range 0 to Pi radians and thus the sine value returned is always positive.
 func Sinus(a, b *T) float32 {
 	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
+	if !(lenSqrProduct <= math.MaxFloat32) {
+		// The product overflowed to Inf, or is NaN because of Inf * 0.
+		// The angle does not depend on the lengths.
+		scaledA, scaledB := a.dividedByMaxAbs(), b.dividedByMaxAbs()
+		a, b = &scaledA, &scaledB
+		lenSqrProduct = a.LengthSqr() * b.LengthSqr()
+	}
 	if lenSqrProduct < 1e-10 {
 		return 0.0
 	}
@@ -312,6 +329,13 @@ func Sinus(a, b *T) float32 {
 // The returned cosine value is in the range -1.0 ≤ value ≤ 1.0.
 func Cosine(a, b *T) float32 {
 	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
+	if !(lenSqrProduct <= math.MaxFloat32) {
+		// The product overflowed to Inf, or is NaN because of Inf * 0.
+		// The angle does not depend on the lengths.
+		scaledA, scaledB := a.dividedByMaxAbs(), b.dividedByMaxAbs()
+		a, b = &scaledA, &scaledB
+		lenSqrProduct = a.LengthSqr() * b.LengthSqr()
+	}
 	if lenSqrProduct < 1e-10 {
 		return 0.0
 	}

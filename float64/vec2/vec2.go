@@ -257,10 +257,27 @@ func (vec *T) Rotate90DegRight() *T {
 	return vec
 }
 
+// dividedByMaxAbs returns the vector divided by its largest absolute component,
+// so that squares of the result can't overflow. A zero vector is returned unchanged.
+func (vec *T) dividedByMaxAbs() T {
+	maxAbs := max(math.Abs(vec[0]), math.Abs(vec[1]))
+	if maxAbs == 0 {
+		return *vec
+	}
+	return T{vec[0] / maxAbs, vec[1] / maxAbs}
+}
+
 // Sinus returns the signed sine of the angle from vector a to vector b (positive counter-clockwise).
 // The returned sine value is in the range -1.0 ≤ value ≤ 1.0.
 func Sinus(a, b *T) float64 {
 	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
+	if !(lenSqrProduct <= math.MaxFloat64) {
+		// The product overflowed to Inf, or is NaN because of Inf * 0.
+		// The angle does not depend on the lengths.
+		scaledA, scaledB := a.dividedByMaxAbs(), b.dividedByMaxAbs()
+		a, b = &scaledA, &scaledB
+		lenSqrProduct = a.LengthSqr() * b.LengthSqr()
+	}
 	if lenSqrProduct < 1e-20 {
 		return 0.0
 	}
@@ -279,6 +296,13 @@ func Sinus(a, b *T) float64 {
 // The returned cosine value is in the range -1.0 ≤ value ≤ 1.0.
 func Cosine(a, b *T) float64 {
 	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
+	if !(lenSqrProduct <= math.MaxFloat64) {
+		// The product overflowed to Inf, or is NaN because of Inf * 0.
+		// The angle does not depend on the lengths.
+		scaledA, scaledB := a.dividedByMaxAbs(), b.dividedByMaxAbs()
+		a, b = &scaledA, &scaledB
+		lenSqrProduct = a.LengthSqr() * b.LengthSqr()
+	}
 	if lenSqrProduct < 1e-20 {
 		return 0.0
 	}

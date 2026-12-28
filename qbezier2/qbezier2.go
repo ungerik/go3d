@@ -5,8 +5,8 @@ package qbezier2
 import (
 	"fmt"
 
-	math "github.com/chewxy/math32"
-	"github.com/ungerik/go3d/internal/float32math"
+	float64qbezier2 "github.com/ungerik/go3d/float64/qbezier2"
+	float64vec2 "github.com/ungerik/go3d/float64/vec2"
 	"github.com/ungerik/go3d/vec2"
 )
 
@@ -86,52 +86,14 @@ func Tangent(p0, p1, p2 *vec2.T, t float32) vec2.T {
 	return result
 }
 
-// Length returns the exact arc length of a quadratic bezier spline from p0 to t (0,1).
+// Length returns the arc length of a quadratic bezier spline from p0 to t (0,1).
+// It is calculated with float64 precision because squares
+// and differences of squares would lose too many digits of a float32.
 func Length(p0, p1, p2 *vec2.T, t float32) float32 {
-	if t <= 0 {
-		return 0
-	}
-	ax := p0[0] - 2*p1[0] + p2[0]
-	ay := p0[1] - 2*p1[1] + p2[1]
-	bx := 2*p1[0] - 2*p0[0]
-	by := 2*p1[1] - 2*p0[1]
-
-	a := 4 * (ax*ax + ay*ay)
-	b := 4 * (ax*bx + ay*by)
-	c := bx*bx + by*by
-
-	if a == 0 {
-		return t * float32math.Sqrt(c)
-	}
-
-	sa := float32math.Sqrt(a)
-	disc := 4*a*c - b*b
-	if disc <= 1e-6*a*c {
-		// Collinear control points: ||B'(u)|| = sqrt(a) * |u - u0|
-		u0 := -b / (2 * a)
-		if u0 > 0 && u0 < t {
-			return sa * (0.5*u0*u0 + 0.5*(t-u0)*(t-u0))
-		}
-		return sa * math.Abs(0.5*t*t-u0*t)
-	}
-
-	st := float32math.Sqrt(a*t*t + b*t + c)
-	s0 := float32math.Sqrt(c)
-	bt := 2*a*t + b
-
-	term1 := (bt*st - b*s0) / (4 * a)
-
-	var argT, arg0 float32
-	if bt >= 0 {
-		argT = 2*sa*st + bt
-	} else {
-		argT = disc / (2*sa*st - bt)
-	}
-	if b >= 0 {
-		arg0 = 2*sa*s0 + b
-	} else {
-		arg0 = disc / (2*sa*s0 - b)
-	}
-	term2 := (disc / (8 * a * sa)) * math.Log(argT/arg0)
-	return term1 + term2
+	return float32(float64qbezier2.Length(
+		&float64vec2.T{float64(p0[0]), float64(p0[1])},
+		&float64vec2.T{float64(p1[0]), float64(p1[1])},
+		&float64vec2.T{float64(p2[0]), float64(p2[1])},
+		float64(t),
+	))
 }
