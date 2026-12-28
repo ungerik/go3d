@@ -110,7 +110,7 @@ This library uses [github.com/chewxy/math32](https://github.com/chewxy/math32) f
 import math "github.com/chewxy/math32"
 ```
 
-The math32 package provides float32 versions of Go's standard `math` library functions, offering better performance for float32-based graphics calculations compared to converting to/from float64.
+The math32 package provides float32 versions of Go's standard `math` library functions, offering better performance for float32-based graphics calculations compared to converting to/from float64. Square roots are the exception: `go3d` uses `float32(math.Sqrt(float64(x)))` from the standard library, which the compiler turns into a single inlined float32 instruction on most CPUs.
 
 ## Core Concepts
 
