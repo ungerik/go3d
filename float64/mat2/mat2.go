@@ -154,7 +154,7 @@ func (mat *T) AssignMul(a, b *T) *T {
 func (mat *T) MulVec2(vec *vec2.T) vec2.T {
 	return vec2.T{
 		mat[0][0]*vec[0] + mat[1][0]*vec[1],
-		mat[0][1]*vec[1] + mat[1][1]*vec[1],
+		mat[0][1]*vec[0] + mat[1][1]*vec[1],
 	}
 }
 
