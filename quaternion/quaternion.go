@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	math "github.com/chewxy/math32"
+	"github.com/ungerik/go3d/internal/float32math"
 	"github.com/ungerik/go3d/vec3"
 	"github.com/ungerik/go3d/vec4"
 )
@@ -62,7 +63,7 @@ func FromEulerAngles(yHead, xPitch, zRoll float32) T {
 func (quat *T) ToEulerAngles() (yHead, xPitch, zRoll float32) {
 	z := quat.RotatedVec3(&vec3.T{0, 0, 1})
 	yHead = math.Atan2(z[0], z[2])
-	xPitch = -math.Atan2(z[1], math.Sqrt(z[0]*z[0]+z[2]*z[2]))
+	xPitch = -math.Atan2(z[1], float32math.Sqrt(z[0]*z[0]+z[2]*z[2]))
 
 	quatNew := FromEulerAngles(yHead, xPitch, 0)
 
@@ -98,7 +99,7 @@ func (quat *T) String() string {
 
 // AxisAngle extracts the rotation in form of an axis and a rotation angle.
 func (quat *T) AxisAngle() (axis vec3.T, angle float32) {
-	sin := math.Sqrt(quat[0]*quat[0] + quat[1]*quat[1] + quat[2]*quat[2])
+	sin := float32math.Sqrt(quat[0]*quat[0] + quat[1]*quat[1] + quat[2]*quat[2])
 	angle = math.Atan2(sin, quat[3]) * 2
 	if sin < 0.0005 {
 		return vec3.UnitX, angle
@@ -130,7 +131,7 @@ func (quat *T) Normalize() *T {
 		// Quaternion is already normalized
 		return quat
 	}
-	ool := 1 / math.Sqrt(norm)
+	ool := 1 / float32math.Sqrt(norm)
 	quat[0] *= ool
 	quat[1] *= ool
 	quat[2] *= ool
@@ -150,7 +151,7 @@ func (quat *T) Normalized() T {
 		// Quaternion is already normalized
 		return *quat
 	}
-	ool := 1 / math.Sqrt(norm)
+	ool := 1 / float32math.Sqrt(norm)
 	return T{
 		quat[0] * ool,
 		quat[1] * ool,
@@ -330,7 +331,7 @@ func Slerp(a, b *T, t float32) T {
 
 // Vec3Diff returns the rotation quaternion from vector a to vector b.
 func Vec3Diff(a, b *vec3.T) T {
-	normAB := math.Sqrt(a.LengthSqr() * b.LengthSqr())
+	normAB := float32math.Sqrt(a.LengthSqr() * b.LengthSqr())
 	if normAB == 0 {
 		return Ident
 	}
@@ -357,7 +358,7 @@ func Vec3Diff(a, b *vec3.T) T {
 
 	cr := vec3.Cross(a, b)
 	q := T{cr[0], cr[1], cr[2], normAB + dot}
-	l := math.Sqrt(q.Norm())
+	l := float32math.Sqrt(q.Norm())
 	if l == 0 {
 		return Ident
 	}

@@ -494,13 +494,13 @@ func TestRotate90Deg(t *testing.T) {
 
 	// Four 90-degree rotations return the original vector.
 	orig := v
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		v.Rotate90DegLeft()
 	}
 	if v != orig {
 		t.Errorf("4x Rotate90DegLeft() = %v, want %v", v, orig)
 	}
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		v.Rotate90DegRight()
 	}
 	if v != orig {

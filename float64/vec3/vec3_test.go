@@ -444,3 +444,17 @@ func TestNormal(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkLength(b *testing.B) {
+	v := T{1, 2, 3}
+	for b.Loop() {
+		v.Length()
+	}
+}
+
+func BenchmarkNormalized(b *testing.B) {
+	v := T{1, 2, 3}
+	for b.Loop() {
+		v.Normalized()
+	}
+}

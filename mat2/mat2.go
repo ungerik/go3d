@@ -38,8 +38,8 @@ func From(other generic.T) T {
 	} else if !(cols == 2 && rows == 2) {
 		panic("Unsupported type")
 	}
-	for col := 0; col < cols; col++ {
-		for row := 0; row < rows; row++ {
+	for col := range cols {
+		for row := range rows {
 			r[col][row] = other.Get(col, row)
 		}
 	}

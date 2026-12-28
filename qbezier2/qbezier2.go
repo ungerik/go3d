@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	math "github.com/chewxy/math32"
+	"github.com/ungerik/go3d/internal/float32math"
 	"github.com/ungerik/go3d/vec2"
 )
 
@@ -100,10 +101,10 @@ func Length(p0, p1, p2 *vec2.T, t float32) float32 {
 	c := bx*bx + by*by
 
 	if a == 0 {
-		return t * math.Sqrt(c)
+		return t * float32math.Sqrt(c)
 	}
 
-	sa := math.Sqrt(a)
+	sa := float32math.Sqrt(a)
 	disc := 4*a*c - b*b
 	if disc <= 1e-6*a*c {
 		// Collinear control points: ||B'(u)|| = sqrt(a) * |u - u0|
@@ -114,8 +115,8 @@ func Length(p0, p1, p2 *vec2.T, t float32) float32 {
 		return sa * math.Abs(0.5*t*t-u0*t)
 	}
 
-	st := math.Sqrt(a*t*t + b*t + c)
-	s0 := math.Sqrt(c)
+	st := float32math.Sqrt(a*t*t + b*t + c)
+	s0 := float32math.Sqrt(c)
 	bt := 2*a*t + b
 
 	term1 := (bt*st - b*s0) / (4 * a)

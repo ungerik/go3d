@@ -6,6 +6,7 @@ import (
 
 	math "github.com/chewxy/math32"
 	"github.com/ungerik/go3d/generic"
+	"github.com/ungerik/go3d/internal/float32math"
 )
 
 var (
@@ -156,7 +157,7 @@ func (vec *T) Normalize() *T {
 		// Vector is already normalized
 		return vec
 	}
-	return vec.Scale(1.0 / math.Sqrt(sl))
+	return vec.Scale(1.0 / float32math.Sqrt(sl))
 }
 
 // Normalized returns a unit length normalized copy of the vector.
@@ -265,7 +266,7 @@ func Sinus(a, b *T) float32 {
 		return 0.0
 	}
 
-	v := Cross(a, b) / math.Sqrt(lenSqrProduct)
+	v := Cross(a, b) / float32math.Sqrt(lenSqrProduct)
 
 	if v > 1.0 {
 		return 1.0
@@ -283,7 +284,7 @@ func Cosine(a, b *T) float32 {
 		return 0.0
 	}
 
-	v := Dot(a, b) / math.Sqrt(lenSqrProduct)
+	v := Dot(a, b) / float32math.Sqrt(lenSqrProduct)
 
 	if v > 1.0 {
 		return 1.0

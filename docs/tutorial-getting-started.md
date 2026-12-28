@@ -4,7 +4,7 @@ In this tutorial, you will build a small Go program that manipulates 3D vectors,
 
 ## What You'll Need
 
-- Go 1.23 or newer (`go version`)
+- Go 1.26 or newer (`go version`)
 - A terminal and text editor
 
 ---
