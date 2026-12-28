@@ -3,7 +3,10 @@
 Performance-oriented 3D math library for Go, optimized for graphics programming, game development, and scientific computing.
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/ungerik/go3d.svg)](https://pkg.go.dev/github.com/ungerik/go3d)
-[![Go Report Card](https://goreportcard.com/badge/github.com/ungerik/go3d)](https://goreportcard.com/report/github.com/ungerik/go3d)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/ungerik/go3d)](./go.mod)
+[![Gosec](https://github.com/ungerik/go3d/actions/workflows/gosec.yml/badge.svg?branch=master)](https://github.com/ungerik/go3d/actions/workflows/gosec.yml)
+[![License](https://img.shields.io/github/license/ungerik/go3d)](./LICENSE)
+[![Last Commit](https://img.shields.io/github/last-commit/ungerik/go3d)](https://github.com/ungerik/go3d/commits/master)
 
 ## Features
 
