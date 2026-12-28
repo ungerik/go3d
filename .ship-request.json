@@ -2,5 +2,9 @@
   "project": {
     "versionSource": "tag",
     "changelog": "CHANGELOG.md"
+  },
+  "mergePr": {
+    "tag": "always",
+    "release": "always"
   }
 }
