@@ -145,8 +145,10 @@ func (mat *T) Trace() float64 {
 
 // AssignMul multiplies a and b and assigns the result to mat.
 func (mat *T) AssignMul(a, b *T) *T {
-	mat[0] = a.MulVec2(&b[0])
-	mat[1] = a.MulVec2(&b[1])
+	*mat = T{
+		a.MulVec2(&b[0]),
+		a.MulVec2(&b[1]),
+	}
 	return mat
 }
 
@@ -189,12 +191,11 @@ func (mat *T) Transposed() T {
 	return result
 }
 
-// Invert inverts the given matrix. Destructive operation.
-// Does not check if matrix is singular and may lead to strange results!
+// Invert inverts the given matrix in place. Returns an error if the matrix is singular.
 func (mat *T) Invert() (*T, error) {
 	determinant := mat.Determinant()
 	if determinant == 0 {
-		return &Zero, errors.New("can not create inverted matrix as determinant is 0")
+		return nil, errors.New("can not create inverted matrix as determinant is 0")
 	}
 
 	invDet := 1.0 / determinant
@@ -206,8 +207,7 @@ func (mat *T) Invert() (*T, error) {
 	return mat, nil
 }
 
-// Inverted inverts a copy of the given matrix.
-// Does not check if matrix is singular and may lead to strange results!
+// Inverted returns an inverted copy of the given matrix, or an error if the matrix is singular.
 func (mat *T) Inverted() (T, error) {
 	result := *mat
 	_, err := result.Invert()

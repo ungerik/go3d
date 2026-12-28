@@ -135,16 +135,18 @@ func (mat *T) Muled(f float32) T {
 	return result
 }
 
-// Mult multiplies this matrix with the given matrix m and saves the result in this matrix.
+// MultMatrix multiplies this matrix with the given matrix m and saves the result in this matrix.
 func (mat *T) MultMatrix(m *T) *T {
+	var r T
 	// iterate over the rows of mat
 	for i := range mat {
 		row := vec4.T{mat[0][i], mat[1][i], mat[2][i], mat[3][i]}
-		mat[0][i] = vec4.Dot4(&row, &m[0])
-		mat[1][i] = vec4.Dot4(&row, &m[1])
-		mat[2][i] = vec4.Dot4(&row, &m[2])
-		mat[3][i] = vec4.Dot4(&row, &m[3])
+		r[0][i] = vec4.Dot4(&row, &m[0])
+		r[1][i] = vec4.Dot4(&row, &m[1])
+		r[2][i] = vec4.Dot4(&row, &m[2])
+		r[3][i] = vec4.Dot4(&row, &m[3])
 	}
+	*mat = r
 	return mat
 }
 
@@ -161,8 +163,8 @@ func (mat *T) Trace3() float32 {
 // AssignMat2x2 assigns a 2x2 sub-matrix and sets the rest of the matrix to the ident value.
 func (mat *T) AssignMat2x2(m *mat2.T) *T {
 	*mat = T{
-		vec4.T{m[0][0], m[1][0], 0, 0},
-		vec4.T{m[0][1], m[1][1], 0, 0},
+		vec4.T{m[0][0], m[0][1], 0, 0},
+		vec4.T{m[1][0], m[1][1], 0, 0},
 		vec4.T{0, 0, 1, 0},
 		vec4.T{0, 0, 0, 1},
 	}
@@ -172,9 +174,9 @@ func (mat *T) AssignMat2x2(m *mat2.T) *T {
 // AssignMat3x3 assigns a 3x3 sub-matrix and sets the rest of the matrix to the ident value.
 func (mat *T) AssignMat3x3(m *mat3.T) *T {
 	*mat = T{
-		vec4.T{m[0][0], m[1][0], m[2][0], 0},
-		vec4.T{m[0][1], m[1][1], m[2][1], 0},
-		vec4.T{m[0][2], m[1][2], m[2][2], 0},
+		vec4.T{m[0][0], m[0][1], m[0][2], 0},
+		vec4.T{m[1][0], m[1][1], m[1][2], 0},
+		vec4.T{m[2][0], m[2][1], m[2][2], 0},
 		vec4.T{0, 0, 0, 1},
 	}
 	return mat
@@ -182,10 +184,12 @@ func (mat *T) AssignMat3x3(m *mat3.T) *T {
 
 // AssignMul multiplies a and b and assigns the result to mat.
 func (mat *T) AssignMul(a, b *T) *T {
-	mat[0] = a.MulVec4(&b[0])
-	mat[1] = a.MulVec4(&b[1])
-	mat[2] = a.MulVec4(&b[2])
-	mat[3] = a.MulVec4(&b[3])
+	*mat = T{
+		a.MulVec4(&b[0]),
+		a.MulVec4(&b[1]),
+		a.MulVec4(&b[2]),
+		a.MulVec4(&b[3]),
+	}
 	return mat
 }
 
@@ -546,9 +550,15 @@ func (mat *T) AssignEulerRotation(yHead, xPitch, zRoll float32) *T {
 
 // ExtractEulerAngles extracts the rotation part of the matrix as Euler angle rotation values.
 func (mat *T) ExtractEulerAngles() (yHead, xPitch, zRoll float32) {
-	xPitch = math.Asin(mat[1][2])
-	f12 := math.Abs(mat[1][2])
-	if f12 > (1.0-0.0001) && f12 < (1.0+0.0001) { // f12 == 1.0
+	sinP := mat[1][2]
+	if sinP > 1 {
+		sinP = 1
+	} else if sinP < -1 {
+		sinP = -1
+	}
+	xPitch = math.Asin(sinP)
+	f12 := math.Abs(sinP)
+	if f12 > (1.0 - 0.0001) { // f12 == 1.0
 		yHead = 0.0
 		zRoll = math.Atan2(mat[0][1], mat[0][0])
 	} else {

@@ -15,6 +15,17 @@ Performance-oriented 3D math library for Go, optimized for graphics programming,
 - **Cache-friendly**: Optimized data structures for modern CPU caches
 - **Well-tested**: Comprehensive test coverage with benchmarks
 
+## Documentation
+
+Full documentation is organized under [`docs/`](./docs/) following the Diataxis framework:
+
+- **Tutorial:** [Getting Started with `go3d`](./docs/tutorial-getting-started.md) — build a working 3D transform and projection program step by step
+- **How-to Guides:** [How to Build 3D Transforms, Rotations, and Curves](./docs/howto-transforms-and-curves.md) — MVP pipelines, camera view matrices, quaternion Slerp, and curves
+- **Reference:**
+  - [Vectors, Matrices, and Generic Interfaces](./docs/reference-vectors-and-matrices.md) (`vec2`, `vec3`, `vec4`, `generic`, `mat2`, `mat3`, `mat4`, `Rect`, `Box`)
+  - [Quaternions and Curves](./docs/reference-quaternions-and-curves.md) (`quaternion`, `bezier2`, `qbezier2`, `hermit2`, `hermit3`)
+- **Explanation:** [Design and Mathematical Conventions](./docs/explanation-design-and-conventions.md) — column-major layout, right-handed coordinates, pointer receivers, and homogeneous `vec4` semantics
+
 ## Installation
 
 ```bash
@@ -78,11 +89,15 @@ All types are available in float64 precision under `float64/`:
 - `float64/mat2`, `float64/mat3`, `float64/mat4`
 - `float64/quaternion`
 
-### Utility Packages
+### Utility & Curve Packages
 
-- `generic` - Generic matrix/vector interfaces
-- `hermit2` - 2D Hermite splines
-- `hermit3` - 3D Hermite splines
+- `generic` - Generic matrix/vector interface (`Cols`, `Rows`, `Size`, `Slice`, `Get`, `IsZero`)
+- `bezier2` - 2D cubic Bézier curves
+- `qbezier2` - 2D quadratic Bézier curves
+- `hermit2` - 2D cubic Hermite splines
+- `hermit3` - 3D cubic Hermite splines (declares `package hermit`)
+
+All utility and curve packages also have `float64/` counterparts.
 
 ### Float32 Math Functions
 
@@ -170,7 +185,7 @@ dist := vec3.Distance(&a, &b)
 ### Matrices
 
 ```go
-// Identity and zero
+// Identity and zero (always copy before mutating!)
 m := mat4.Ident
 z := mat4.Zero
 
@@ -183,14 +198,11 @@ m.AssignYRotation(angle)
 m.AssignZRotation(angle)
 m.AssignQuaternion(&quat)
 
-// Scaling
-m.AssignScaling(sx, sy, sz)
+// Scaling (sets diagonal elements on an identity matrix)
+s := mat4.Ident
+s.ScaleVec3(&vec3.T{sx, sy, sz})
 
-// Camera matrix
-var view mat4.T
-view.AssignLookAt(&eye, &center, &up)
-
-// Projection matrices
+// Projection matrices (OpenGL right-handed, camera looking down -Z)
 var proj mat4.T
 
 // Symmetric perspective (typical 3D game)
@@ -202,10 +214,10 @@ proj.AssignFrustum(left, right, bottom, top, znear, zfar)
 // Orthographic (2D or CAD)
 proj.AssignOrthogonalProjection(left, right, bottom, top, znear, zfar)
 
-// Matrix multiplication
-mvp := mat4.Ident
-mvp.AssignMul(&projection, &view)
-mvp.Mul(&model)
+// Matrix multiplication (P * V * M)
+var vp, mvp mat4.T
+vp.AssignMul(&projection, &view)
+mvp.AssignMul(&vp, &model)
 ```
 
 ### Quaternions
@@ -305,7 +317,11 @@ for i := range objects {
 
 ## API Reference
 
-### Rectangle (vec2 package)
+For the complete API across all packages (including `float64/` parity notes), see:
+- [Vectors, Matrices, and Generic Interfaces Reference](./docs/reference-vectors-and-matrices.md)
+- [Quaternions and Curves Reference](./docs/reference-quaternions-and-curves.md)
+
+### Rectangle (`vec2` package)
 
 ```go
 type Rect struct {
@@ -318,17 +334,13 @@ type Rect struct {
 ```go
 r := vec2.Rect{Min: vec2.T{0, 0}, Max: vec2.T{100, 100}}
 
-width := r.Width()
-height := r.Height()
-center := r.Center()
-area := r.Area()
-
-joined := r.Join(&other)        // Bounding rectangle
-clamped := r.Clamp(&point)      // Clamp point to rectangle
-contains := r.Contains(&point)   // Point-in-rectangle test
+hasPoint := r.ContainsPoint(&point) // Point-in-rectangle test
+hasRect := r.Contains(&other)       // Rectangle-in-rectangle test
+overlaps := r.Intersects(&other)    // AABB intersection (float32 vec2)
+// float64/vec2 also provides NewRect, Area, Join, and Joined.
 ```
 
-### Box (vec3 package)
+### Box (`vec3` package)
 
 ```go
 type Box struct {
@@ -341,12 +353,11 @@ type Box struct {
 ```go
 b := vec3.Box{Min: vec3.T{0, 0, 0}, Max: vec3.T{10, 10, 10}}
 
-size := b.Size()
-center := b.Center()
-volume := b.Volume()
-
-joined := b.Join(&other)        // Bounding box
-contains := b.Contains(&point)   // Point-in-box test
+diagonal := b.Diagonal()            // Extent vector Max - Min
+center := b.Center()                // Overflow-safe midpoint
+joined := vec3.Joined(&b, &other)   // Minimal bounding box
+hasPoint := b.ContainsPoint(&point) // Point-in-box test
+overlaps := b.Intersects(&other)    // AABB intersection test
 ```
 
 ### Migration Notes
@@ -358,9 +369,9 @@ Transforms apply **right to left**:
 ```go
 // Mathematical notation: MVP = P × V × M
 // In go3d:
-var mvp mat4.T
-mvp.AssignMul(&projection, &view)  // mvp = P × V
-mvp.Mul(&model)                     // mvp = (P × V) × M
+var vp, mvp mat4.T
+vp.AssignMul(&projection, &view)  // vp = P × V
+mvp.AssignMul(&vp, &model)        // mvp = (P × V) × M
 ```
 
 #### Vec4 Homogeneous Coordinates
@@ -370,6 +381,8 @@ mvp.Mul(&model)                     // mvp = (P × V) × M
 point := vec4.T{x, y, z, 1.0}
 
 // Direction vector (not affected by translation): w=0
+// Note: use vec3.T + mat4.MulVec3W(&dir, 0) for directions;
+// vec4.Length/Dot/Cross divide by w and must not be called with w=0.
 direction := vec4.T{x, y, z, 0.0}
 ```
 
@@ -378,36 +391,32 @@ direction := vec4.T{x, y, z, 0.0}
 ### Complete Transform Pipeline
 
 ```go
-// Object transform
+// Object transform: M = T * R * S
 position := vec3.T{10, 5, 0}
 rotation := quaternion.FromYAxisAngle(math.Pi / 4)
 scale := vec3.T{2, 2, 2}
 
+s := mat4.Ident
+s.ScaleVec3(&scale)
+
+var r mat4.T
+r.AssignQuaternion(&rotation)
+
 var model mat4.T
+model.AssignMul(&r, &s)
 model.SetTranslation(&position)
-model.AssignQuaternion(&rotation)
-model.ScaleVec3(&scale)
-
-// Camera
-eye := vec3.T{0, 10, 20}
-center := vec3.T{0, 0, 0}
-up := vec3.UnitY
-
-var view mat4.T
-view.AssignLookAt(&eye, &center, &up)
 
 // Projection
 var projection mat4.T
 projection.AssignPerspective(math.Pi/4, 16.0/9.0, 0.1, 1000.0)
 
-// Combined MVP
+// Combined transform (see docs/howto-transforms-and-curves.md for building a LookAt view matrix)
 var mvp mat4.T
-mvp.AssignMul(&projection, &view)
-mvp.Mul(&model)
+mvp.AssignMul(&projection, &model)
 
 // Transform vertex
 vertex := vec4.T{1, 0, 0, 1}
-transformed := mat4.MulVec4(&mvp, &vertex)
+transformed := mvp.MulVec4(&vertex)
 ```
 
 ### Camera Rotation with Slerp

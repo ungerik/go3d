@@ -42,7 +42,7 @@ func (bez *T) Tangent(t float64) vec2.T {
 	return Tangent(&bez.P0, &bez.P1, &bez.P2, &bez.P3, t)
 }
 
-// Length returns the length of a cubic bezier spline from A.Point to t (0,1).
+// Length returns the length of a cubic bezier spline from P0 to t (0,1).
 func (bez *T) Length(t float64) float64 {
 	return Length(&bez.P0, &bez.P1, &bez.P2, &bez.P3, t)
 }
@@ -95,27 +95,39 @@ func Tangent(p0, p1, p2, p3 *vec2.T, t float64) vec2.T {
 	return result
 }
 
-// Length returns the length of a cubic bezier spline from p0 to t (0,1).
+// Length returns the arc length of a cubic bezier spline from p0 to t (0,1)
+// using 16-point Gauss-Legendre quadrature.
 func Length(p0, p1, p2, p3 *vec2.T, t float64) float64 {
-	sqrT := t * t
-	t1 := sqrT * 0.5
-	t2 := sqrT * t * 1.0 / 3.0
-	t3 := sqrT*sqrT + 1.0/4.0
-
-	f := 2*t3 - 3*t2 + t
-	result := p0.Scaled(f)
-
-	f = t3 - 2*t2 + t1
-	tAf := p1.Scaled(f)
-	result.Add(&tAf)
-
-	f = t3 - t2
-	tBf := p3.Scaled(f)
-	result.Add(&tBf)
-
-	f = -2*t3 + 3*t2
-	pBf := p2.Scaled(f)
-	result.Add(&pBf)
-
-	return result.Length()
+	if t <= 0 {
+		return 0
+	}
+	// Symmetric positive nodes and weights for 16-point Gauss-Legendre quadrature on [-1, 1].
+	var nodes = [8]float64{
+		0.09501250983763744, 0.28160355077925891, 0.45801677765722739, 0.61787624440264375,
+		0.75540440835500303, 0.86563120238783174, 0.94457502307323258, 0.98940093499164993,
+	}
+	var weights = [8]float64{
+		0.18945061045506850, 0.18260341504492359, 0.16915651939500254, 0.14959598881657673,
+		0.12462897125553387, 0.09515851168249278, 0.06225352393864789, 0.02715245941175409,
+	}
+	d0 := vec2.Sub(p1, p0)
+	d1 := vec2.Sub(p2, p1)
+	d2 := vec2.Sub(p3, p2)
+	speed := func(u float64) float64 {
+		u1 := 1 - u
+		a := 3 * u1 * u1
+		b := 6 * u1 * u
+		c := 3 * u * u
+		v := vec2.T{
+			a*d0[0] + b*d1[0] + c*d2[0],
+			a*d0[1] + b*d1[1] + c*d2[1],
+		}
+		return v.Length()
+	}
+	halfT := 0.5 * t
+	var sum float64
+	for i := range nodes {
+		sum += weights[i] * (speed(halfT*(1-nodes[i])) + speed(halfT*(1+nodes[i])))
+	}
+	return halfT * sum
 }

@@ -252,3 +252,195 @@ func TestIsZeroEps(t *testing.T) {
 		})
 	}
 }
+
+func TestDot(t *testing.T) {
+	if got := Dot(&UnitX, &UnitY); got != 0 {
+		t.Errorf("Dot(UnitX, UnitY) = %v, want 0", got)
+	}
+	if got := Dot(&UnitX, &UnitX); got != 1 {
+		t.Errorf("Dot(UnitX, UnitX) = %v, want 1", got)
+	}
+	a := T{1, 2, 3}
+	b := T{4, -5, 6}
+	if got := Dot(&a, &b); got != 12 {
+		t.Errorf("Dot(%v, %v) = %v, want 12", a, b, got)
+	}
+	if Dot(&a, &b) != Dot(&b, &a) {
+		t.Errorf("Dot is not commutative")
+	}
+}
+
+func TestCross(t *testing.T) {
+	// Right-hand rule basis products.
+	if got := Cross(&UnitX, &UnitY); got != UnitZ {
+		t.Errorf("Cross(UnitX, UnitY) = %v, want %v", got, UnitZ)
+	}
+	if got := Cross(&UnitY, &UnitZ); got != UnitX {
+		t.Errorf("Cross(UnitY, UnitZ) = %v, want %v", got, UnitX)
+	}
+	if got := Cross(&UnitZ, &UnitX); got != UnitY {
+		t.Errorf("Cross(UnitZ, UnitX) = %v, want %v", got, UnitY)
+	}
+
+	// Anticommutativity and orthogonality.
+	a := T{2, -3, 4}
+	b := T{-1, 5, 2}
+	ab := Cross(&a, &b)
+	ba := Cross(&b, &a)
+	if ab != ba.Inverted() {
+		t.Errorf("Cross not anticommutative: a×b=%v, b×a=%v", ab, ba)
+	}
+	if got := Cross(&a, &a); got != Zero {
+		t.Errorf("Cross(a, a) = %v, want Zero", got)
+	}
+	if !PracticallyEquals(Dot(&ab, &a), 0, 1e-12) || !PracticallyEquals(Dot(&ab, &b), 0, 1e-12) {
+		t.Errorf("Cross(%v, %v) = %v is not orthogonal to inputs", a, b, ab)
+	}
+}
+
+func TestDistance(t *testing.T) {
+	const eps = 1e-12
+	a := T{1, 2, 3}
+	b := T{4, 6, 3}
+
+	if got := SquareDistance(&a, &b); got != 25 {
+		t.Errorf("SquareDistance(%v, %v) = %v, want 25", a, b, got)
+	}
+	if got := Distance(&a, &b); !PracticallyEquals(got, 5, eps) {
+		t.Errorf("Distance(%v, %v) = %v, want 5", a, b, got)
+	}
+	if got := Distance(&b, &a); !PracticallyEquals(got, 5, eps) {
+		t.Errorf("Distance(%v, %v) = %v, want 5", b, a, got)
+	}
+	if got := Distance(&a, &a); got != 0 {
+		t.Errorf("Distance(a, a) = %v, want 0", got)
+	}
+}
+
+func TestLengthAndNormalize(t *testing.T) {
+	const eps = 1e-12
+
+	v := T{2, -3, 6}
+	if got := v.LengthSqr(); got != 49 {
+		t.Errorf("%v.LengthSqr() = %v, want 49", v, got)
+	}
+	if got := v.Length(); !PracticallyEquals(got, 7, eps) {
+		t.Errorf("%v.Length() = %v, want 7", v, got)
+	}
+
+	orig := v
+	normCopy := v.Normalized()
+	if v != orig {
+		t.Errorf("Normalized() mutated receiver")
+	}
+	want := T{2.0 / 7.0, -3.0 / 7.0, 6.0 / 7.0}
+	if !normCopy.PracticallyEquals(&want, eps) {
+		t.Errorf("Normalized() = %v, want %v", normCopy, want)
+	}
+
+	if ptr := v.Normalize(); ptr != &v {
+		t.Errorf("Normalize() did not return receiver pointer")
+	}
+	if !v.PracticallyEquals(&want, eps) {
+		t.Errorf("Normalize() = %v, want %v", v, want)
+	}
+
+	// Zero and tiny vectors below Epsilon stay unchanged.
+	z := Zero
+	z.Normalize()
+	if z != Zero {
+		t.Errorf("Zero.Normalize() = %v, want Zero", z)
+	}
+}
+
+func TestInterpolate(t *testing.T) {
+	const eps = 1e-12
+	a := T{1, 2, 3}
+	b := T{5, 6, 11}
+
+	tests := []struct {
+		t    float64
+		want T
+	}{
+		{0, a},
+		{0.25, T{2, 3, 5}},
+		{0.5, T{3, 4, 7}},
+		{1, b},
+	}
+
+	for _, tt := range tests {
+		got := Interpolate(&a, &b, tt.t)
+		if !got.PracticallyEquals(&tt.want, eps) {
+			t.Errorf("Interpolate(%v, %v, %v) = %v, want %v", a, b, tt.t, got, tt.want)
+		}
+	}
+}
+
+func TestClampAndClamp01(t *testing.T) {
+	min := T{-1, 0, 2}
+	max := T{2, 5, 4}
+
+	v := T{-3, 7, 3}
+	clamped := v.Clamped(&min, &max)
+	if v != (T{-3, 7, 3}) {
+		t.Errorf("Clamped() mutated receiver")
+	}
+	if clamped != (T{-1, 5, 3}) {
+		t.Errorf("Clamped() = %v, want {-1, 5, 3}", clamped)
+	}
+	if ptr := v.Clamp(&min, &max); ptr != &v {
+		t.Errorf("Clamp() did not return receiver pointer")
+	}
+	if v != (T{-1, 5, 3}) {
+		t.Errorf("Clamp() = %v, want {-1, 5, 3}", v)
+	}
+
+	v01 := T{-0.5, 0.5, 1.5}
+	c01 := v01.Clamped01()
+	if v01 != (T{-0.5, 0.5, 1.5}) {
+		t.Errorf("Clamped01() mutated receiver")
+	}
+	if c01 != (T{0, 0.5, 1}) {
+		t.Errorf("Clamped01() = %v, want {0, 0.5, 1}", c01)
+	}
+	if ptr := v01.Clamp01(); ptr != &v01 {
+		t.Errorf("Clamp01() did not return receiver pointer")
+	}
+	if v01 != (T{0, 0.5, 1}) {
+		t.Errorf("Clamp01() = %v, want {0, 0.5, 1}", v01)
+	}
+}
+
+func TestNormal(t *testing.T) {
+	const eps = 1e-12
+
+	tests := []struct {
+		name string
+		vec  T
+	}{
+		{"UnitX", UnitX},
+		{"UnitY", UnitY},
+		{"UnitZ", UnitZ},
+		{"neg UnitZ", T{0, 0, -1}},
+		{"general", T{1, 2, 3}},
+		{"negative general", T{-3, 4, -5}},
+		{"Zero", Zero},
+		{"small 1e-5", T{1e-5, 0, 0}},
+		{"small 1e-9", T{1e-9, 0, 0}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			n := tt.vec.Normal()
+			if !PracticallyEquals(n.Length(), 1, eps) {
+				t.Errorf("%v.Normal() = %v has length %v, want 1", tt.vec, n, n.Length())
+			}
+			if !tt.vec.IsZero() {
+				unit := tt.vec.Scaled(1 / tt.vec.Length())
+				if dot := Dot(&unit, &n); !PracticallyEquals(dot, 0, eps) {
+					t.Errorf("%v.Normal() = %v is not orthogonal (dot=%v)", tt.vec, n, dot)
+				}
+			}
+		})
+	}
+}

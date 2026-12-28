@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ungerik/go3d/float64/mat2"
+	"github.com/ungerik/go3d/float64/quaternion"
 	"github.com/ungerik/go3d/float64/vec2"
 	"github.com/ungerik/go3d/float64/vec3"
 )
@@ -287,5 +288,246 @@ func TestIsZeroEps(t *testing.T) {
 				t.Errorf("IsZeroEps() = %v, want %v for mat with epsilon %v", got, tt.want, tt.epsilon)
 			}
 		})
+	}
+}
+
+func TestAssignMat2x2ColumnMajor(t *testing.T) {
+	sub := mat2.T{
+		vec2.T{1, 2},
+		vec2.T{3, 4},
+	}
+	want := T{
+		vec3.T{1, 2, 0},
+		vec3.T{3, 4, 0},
+		vec3.T{0, 0, 1},
+	}
+
+	var m T
+	m.AssignMat2x2(&sub)
+	if m != want {
+		t.Errorf("AssignMat2x2(%v) = %v, want %v", sub, m, want)
+	}
+}
+
+func TestAssignMulAliasing(t *testing.T) {
+	a := testMatrix1
+	b := testMatrix2
+
+	var wantAB, wantAA T
+	wantAB.AssignMul(&a, &b)
+	wantAA.AssignMul(&a, &a)
+
+	got := a
+	got.AssignMul(&got, &b)
+	if got != wantAB {
+		t.Errorf("a.AssignMul(&a, &b) = %v, want %v", got, wantAB)
+	}
+
+	got = b
+	got.AssignMul(&a, &got)
+	if got != wantAB {
+		t.Errorf("b.AssignMul(&a, &b) = %v, want %v", got, wantAB)
+	}
+
+	got = a
+	got.AssignMul(&got, &got)
+	if got != wantAA {
+		t.Errorf("a.AssignMul(&a, &a) = %v, want %v", got, wantAA)
+	}
+}
+
+func TestInvertSingularDoesNotMutateZero(t *testing.T) {
+	zeroBefore := Zero
+	for _, singular := range []T{Zero, nonInvertableMatrix1, nonInvertableMatrix2} {
+		m := singular
+		res, err := m.Invert()
+		if res != nil || err == nil {
+			t.Errorf("Invert() on singular %v = (%v, %v), want (nil, non-nil error)", singular, res, err)
+		}
+		if m != singular {
+			t.Errorf("Invert() mutated singular receiver: got %v, want %v", m, singular)
+		}
+		if Zero != zeroBefore {
+			t.Errorf("Invert() mutated package Zero: got %v, want %v", Zero, zeroBefore)
+		}
+	}
+}
+
+func TestAxisRotationsRightHanded(t *testing.T) {
+	halfPi := math.Pi / 2
+
+	tests := []struct {
+		name  string
+		build func(*T)
+		in    vec3.T
+		want  vec3.T
+	}{
+		{"Rx(pi/2)*Y = Z", func(m *T) { m.AssignXRotation(halfPi) }, vec3.UnitY, vec3.UnitZ},
+		{"Ry(pi/2)*Z = X", func(m *T) { m.AssignYRotation(halfPi) }, vec3.UnitZ, vec3.UnitX},
+		{"Rz(pi/2)*X = Y", func(m *T) { m.AssignZRotation(halfPi) }, vec3.UnitX, vec3.UnitY},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var r T
+			tt.build(&r)
+
+			got := r.MulVec3(&tt.in)
+			if !got.PracticallyEquals(&tt.want, EPSILON) {
+				t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+			}
+
+			rT := r.Transposed()
+			var orth T
+			orth.AssignMul(&rT, &r)
+			if !orth.PracticallyEquals(&Ident, EPSILON) {
+				t.Errorf("%s: R^T*R = %v, want Ident", tt.name, orth)
+			}
+
+			if det := r.Determinant(); math.Abs(det-1) > EPSILON {
+				t.Errorf("%s: det(R) = %v, want 1", tt.name, det)
+			}
+		})
+	}
+}
+
+func TestQuaternionRoundTrip(t *testing.T) {
+	// Covers all 4 Shepperd trace/diagonal branches with both axis-aligned 180 deg
+	// and non-axis-aligned rotations.
+	tests := []struct {
+		name   string
+		q      quaternion.T
+		branch string
+	}{
+		{"trace positive", quaternion.FromAxisAngle(&vec3.T{1, 2, 3}, math.Pi/3), "tr"},
+		{"180 deg X", quaternion.FromXAxisAngle(math.Pi), "x"},
+		{"180 deg Y", quaternion.FromYAxisAngle(math.Pi), "y"},
+		{"180 deg Z", quaternion.FromZAxisAngle(math.Pi), "z"},
+		{"tilted X dominant", quaternion.FromAxisAngle(&vec3.T{3, 1, 1}, 0.85*math.Pi), "x"},
+		{"tilted Y dominant", quaternion.FromAxisAngle(&vec3.T{1, 3, 1}, 0.85*math.Pi), "y"},
+		{"tilted Z dominant", quaternion.FromAxisAngle(&vec3.T{1, 1, 3}, 0.85*math.Pi), "z"},
+	}
+
+	sample := vec3.T{1.5, -2.25, 0.75}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			q := tt.q.Normalized()
+			var m T
+			m.AssignQuaternion(&q)
+
+			// Verify the intended Shepperd branch is exercised.
+			tr := m.Trace()
+			switch tt.branch {
+			case "tr":
+				if !(tr > 0) {
+					t.Fatalf("expected tr > 0, got %v", tr)
+				}
+			case "x":
+				if tr > 0 || !(m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+					t.Fatalf("expected x-dominant branch, got tr=%v diag=(%v,%v,%v)", tr, m[0][0], m[1][1], m[2][2])
+				}
+			case "y":
+				if tr > 0 || m[0][0] > m[1][1] || !(m[1][1] > m[2][2]) {
+					t.Fatalf("expected y-dominant branch, got tr=%v diag=(%v,%v,%v)", tr, m[0][0], m[1][1], m[2][2])
+				}
+			case "z":
+				if tr > 0 || m[0][0] > m[2][2] || m[1][1] > m[2][2] {
+					t.Fatalf("expected z-dominant branch, got tr=%v diag=(%v,%v,%v)", tr, m[0][0], m[1][1], m[2][2])
+				}
+			}
+
+			// Agreement with quaternion.RotatedVec3.
+			fromMat := m.MulVec3(&sample)
+			fromQuat := q.RotatedVec3(&sample)
+			if !fromMat.PracticallyEquals(&fromQuat, EPSILON) {
+				t.Errorf("M*v = %v != q.RotatedVec3(v) = %v", fromMat, fromQuat)
+			}
+
+			// Round-trip: q -> M -> q2 -> M2.
+			q2 := m.Quaternion()
+			if dot := math.Abs(quaternion.Dot(&q, &q2)); math.Abs(dot-1) > EPSILON {
+				t.Errorf("|dot(q, q2)| = %v, want 1 (q=%v, q2=%v)", dot, q, q2)
+			}
+			var m2 T
+			m2.AssignQuaternion(&q2)
+			if !m.PracticallyEquals(&m2, EPSILON) {
+				t.Errorf("reconstructed matrix differs: got %v, want %v", m2, m)
+			}
+		})
+	}
+}
+
+func TestEulerRotationRoundTrip(t *testing.T) {
+	halfPi := math.Pi / 2
+
+	tests := []struct {
+		name       string
+		h, p, r    float64
+		gimbalLock bool
+	}{
+		{"general", 0.6, -0.4, 1.1, false},
+		{"negative angles", -1.2, 0.7, -0.5, false},
+		{"gimbal lock +pi/2", 0.5, halfPi, 0.3, true},
+		{"gimbal lock -pi/2", -0.7, -halfPi, 0.4, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m, m2 T
+			m.AssignEulerRotation(tt.h, tt.p, tt.r)
+			h2, p2, r2 := m.ExtractEulerAngles()
+			m2.AssignEulerRotation(h2, p2, r2)
+
+			if !m.PracticallyEquals(&m2, EPSILON) {
+				t.Errorf("reconstructed matrix differs: got %v, want %v", m2, m)
+			}
+			if !tt.gimbalLock {
+				if math.Abs(h2-tt.h) > EPSILON || math.Abs(p2-tt.p) > EPSILON || math.Abs(r2-tt.r) > EPSILON {
+					t.Errorf("extracted (%v, %v, %v), want (%v, %v, %v)", h2, p2, r2, tt.h, tt.p, tt.r)
+				}
+			}
+		})
+	}
+
+	// Floating-point overshoot beyond [-1, 1] in mat[1][2] must clamp instead of returning NaN.
+	for _, sinP := range []float64{1.0001, -1.0001} {
+		m := Ident
+		m[1][2] = sinP
+		h, p, r := m.ExtractEulerAngles()
+		if math.IsNaN(h) || math.IsNaN(p) || math.IsNaN(r) {
+			t.Errorf("ExtractEulerAngles() with mat[1][2]=%v returned NaN: (%v, %v, %v)", sinP, h, p, r)
+		}
+	}
+}
+
+func TestAssignCoordinateSystemAndIsReflective(t *testing.T) {
+	// Right-handed orthonormal basis.
+	x := vec3.T{0, 1, 0}
+	y := vec3.T{0, 0, 1}
+	z := vec3.T{1, 0, 0}
+
+	var m T
+	m.AssignCoordinateSystem(&x, &y, &z)
+
+	// World-to-local: basis vectors map to canonical axes.
+	if got := m.MulVec3(&x); !got.PracticallyEquals(&vec3.UnitX, EPSILON) {
+		t.Errorf("M*x = %v, want UnitX", got)
+	}
+	if got := m.MulVec3(&y); !got.PracticallyEquals(&vec3.UnitY, EPSILON) {
+		t.Errorf("M*y = %v, want UnitY", got)
+	}
+	if got := m.MulVec3(&z); !got.PracticallyEquals(&vec3.UnitZ, EPSILON) {
+		t.Errorf("M*z = %v, want UnitZ", got)
+	}
+	if m.IsReflective() {
+		t.Errorf("right-handed basis reported IsReflective() = true")
+	}
+
+	// Left-handed basis (negated Z) is reflective.
+	negZ := z.Inverted()
+	m.AssignCoordinateSystem(&x, &y, &negZ)
+	if !m.IsReflective() {
+		t.Errorf("left-handed basis reported IsReflective() = false")
 	}
 }

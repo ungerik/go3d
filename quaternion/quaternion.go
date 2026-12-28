@@ -21,12 +21,15 @@ var (
 // See http://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation
 type T [4]float32
 
-// FromAxisAngle returns a quaternion representing a rotation around and axis.
+// FromAxisAngle returns a quaternion representing a rotation around an axis.
 func FromAxisAngle(axis *vec3.T, angle float32) T {
+	l := axis.Length()
+	if l == 0 {
+		return Ident
+	}
 	angle *= 0.5
-	sin := math.Sin(angle)
-	q := T{axis[0] * sin, axis[1] * sin, axis[2] * sin, math.Cos(angle)}
-	return q.Normalized()
+	sinOverL := math.Sin(angle) / l
+	return T{axis[0] * sinOverL, axis[1] * sinOverL, axis[2] * sinOverL, math.Cos(angle)}
 }
 
 // FromXAxisAngle returns a quaternion representing a rotation around the x axis.
@@ -95,16 +98,12 @@ func (quat *T) String() string {
 
 // AxisAngle extracts the rotation in form of an axis and a rotation angle.
 func (quat *T) AxisAngle() (axis vec3.T, angle float32) {
-	cos := quat[3]
-	sin := math.Sqrt(1 - cos*cos)
-	angle = math.Acos(cos) * 2
-
-	var ooSin float32
-	if math.Abs(sin) < 0.0005 {
-		ooSin = 1
-	} else {
-		ooSin = 1 / sin
+	sin := math.Sqrt(quat[0]*quat[0] + quat[1]*quat[1] + quat[2]*quat[2])
+	angle = math.Atan2(sin, quat[3]) * 2
+	if sin < 0.0005 {
+		return vec3.UnitX, angle
 	}
+	ooSin := 1 / sin
 	axis[0] = quat[0] * ooSin
 	axis[1] = quat[1] * ooSin
 	axis[2] = quat[2] * ooSin
@@ -329,29 +328,39 @@ func Slerp(a, b *T, t float32) T {
 	return q.Normalized()
 }
 
-// Vec3Diff returns the rotation quaternion between two vectors.
+// Vec3Diff returns the rotation quaternion from vector a to vector b.
 func Vec3Diff(a, b *vec3.T) T {
+	normAB := math.Sqrt(a.LengthSqr() * b.LengthSqr())
+	if normAB == 0 {
+		return Ident
+	}
 	dot := vec3.Dot(a, b)
 
-	// Handle opposite vectors (dot product near -1)
-	if dot < -0.999999 {
+	// Handle opposite vectors (dot product near -normAB)
+	if dot < -0.999999*normAB {
 		// Find an orthogonal axis
 		axis := vec3.UnitX
 		test := vec3.Cross(a, &axis)
-		if test.LengthSqr() < 0.01 {
+		if test.LengthSqr() < 0.01*a.LengthSqr() {
 			// a is parallel to UnitX, use UnitY instead
 			axis = vec3.UnitY
 			test = vec3.Cross(a, &axis)
 		}
-		test.Normalize()
+		l := test.Length()
+		if l == 0 {
+			return Ident
+		}
+		ool := 1 / l
 		// 180 degree rotation around the orthogonal axis
-		return T{test[0], test[1], test[2], 0}
+		return T{test[0] * ool, test[1] * ool, test[2] * ool, 0}
 	}
 
 	cr := vec3.Cross(a, b)
-	sr := math.Sqrt(2 * (1 + dot))
-	oosr := 1 / sr
-
-	q := T{cr[0] * oosr, cr[1] * oosr, cr[2] * oosr, sr * 0.5}
-	return q.Normalized()
+	q := T{cr[0], cr[1], cr[2], normAB + dot}
+	l := math.Sqrt(q.Norm())
+	if l == 0 {
+		return Ident
+	}
+	ool := 1 / l
+	return T{q[0] * ool, q[1] * ool, q[2] * ool, q[3] * ool}
 }

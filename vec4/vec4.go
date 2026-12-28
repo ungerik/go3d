@@ -768,7 +768,7 @@ func (vec *T) Add(v *T) *T {
 		vec[1] += v[1]
 		vec[2] += v[2]
 	} else {
-		vec.DividedByW()
+		vec.DivideByW()
 		v3 := v.Vec3DividedByW()
 		vec[0] += v3[0]
 		vec[1] += v3[1]
@@ -784,7 +784,7 @@ func (vec *T) Sub(v *T) *T {
 		vec[1] -= v[1]
 		vec[2] -= v[2]
 	} else {
-		vec.DividedByW()
+		vec.DivideByW()
 		v3 := v.Vec3DividedByW()
 		vec[0] -= v3[0]
 		vec[1] -= v3[1]
@@ -796,7 +796,7 @@ func (vec *T) Sub(v *T) *T {
 // Add returns the sum of two vectors.
 func Add(a, b *T) T {
 	if a[3] == b[3] {
-		return T{a[0] + b[0], a[1] + b[1], a[2] + b[2], 1}
+		return T{a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3]}
 	} else {
 		a3 := a.Vec3DividedByW()
 		b3 := b.Vec3DividedByW()
@@ -807,7 +807,7 @@ func Add(a, b *T) T {
 // Sub returns the difference of two vectors.
 func Sub(a, b *T) T {
 	if a[3] == b[3] {
-		return T{a[0] - b[0], a[1] - b[1], a[2] - b[2], 1}
+		return T{a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3]}
 	} else {
 		a3 := a.Vec3DividedByW()
 		b3 := b.Vec3DividedByW()
@@ -835,14 +835,19 @@ func Cross(a, b *T) T {
 	return T{c3[0], c3[1], c3[2], 1}
 }
 
-// Angle returns the angle between two vectors.
+// Angle returns the angle between two vectors (divided by w).
 func Angle(a, b *T) float32 {
-	v := Dot(a, b) / (a.Length() * b.Length())
-	// prevent NaN
-	if v > 1. {
-		v = v - 2
-	} else if v < -1. {
-		v = v + 2
+	a3 := a.Vec3DividedByW()
+	b3 := b.Vec3DividedByW()
+	lenProduct := a3.Length() * b3.Length()
+	if lenProduct == 0 {
+		return 0
+	}
+	v := vec3.Dot(&a3, &b3) / lenProduct
+	if v > 1 {
+		v = 1
+	} else if v < -1 {
+		v = -1
 	}
 	return math.Acos(v)
 }

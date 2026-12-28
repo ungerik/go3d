@@ -239,7 +239,8 @@ func (vec *T) Rotated(angle float32) T {
 
 // RotateAroundPoint rotates the vector counter-clockwise around a point.
 func (vec *T) RotateAroundPoint(point *T, angle float32) *T {
-	return vec.Sub(point).Rotate(angle).Add(point)
+	p := *point
+	return vec.Sub(&p).Rotate(angle).Add(&p)
 }
 
 // Rotate90DegLeft rotates the vector 90 degrees left (counter-clockwise).
@@ -256,9 +257,8 @@ func (vec *T) Rotate90DegRight() *T {
 	return vec
 }
 
-// Sinus returns the sinus value of the (shortest/smallest) angle between the two vectors a and b.
+// Sinus returns the signed sine of the angle from vector a to vector b (positive counter-clockwise).
 // The returned sine value is in the range -1.0 ≤ value ≤ 1.0.
-// The angle is always considered to be in the range 0 to Pi radians and thus the sine value returned is always positive.
 func Sinus(a, b *T) float32 {
 	lenSqrProduct := a.LengthSqr() * b.LengthSqr()
 	if lenSqrProduct < 1e-10 {

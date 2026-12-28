@@ -34,28 +34,22 @@ func (box *Box) ContainsPoint(p *T) bool {
 }
 
 func (box *Box) Center() T {
-	c := Add(&box.Min, &box.Max)
-	c.Scale(0.5)
-	return c
+	return T{
+		box.Min[0]*0.5 + box.Max[0]*0.5,
+		box.Min[1]*0.5 + box.Max[1]*0.5,
+		box.Min[2]*0.5 + box.Max[2]*0.5,
+	}
 }
 
 func (box *Box) Diagonal() T {
 	return Sub(&box.Max, &box.Min)
 }
 
-// Intersects returns true if this and the given box intersect. 
-// For an explanation of the algorithm, see
-// http://rbrundritt.wordpress.com/2009/10/03/determining-if-two-bounding-boxes-overlap/
+// Intersects returns true if this and the given box intersect.
 func (box *Box) Intersects(other *Box) bool {
-	d1 := box.Diagonal()
-	d2 := other.Diagonal()
-	sizes := Add(&d1, &d2)
-	c1 := box.Center()
-	c2 := other.Center()
-	distCenters2 := Sub(&c1, &c2)
-	distCenters2.Scale(2)
-	distCenters2.Abs()
-	return distCenters2[0] <= sizes[0] && distCenters2[1] <= sizes[1] && distCenters2[2] <= sizes[2]
+	return other.Max[0] >= box.Min[0] && other.Min[0] <= box.Max[0] &&
+		other.Max[1] >= box.Min[1] && other.Min[1] <= box.Max[1] &&
+		other.Max[2] >= box.Min[2] && other.Min[2] <= box.Max[2]
 }
 
 // Join enlarges this box to contain also the given box.

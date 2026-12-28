@@ -17,8 +17,8 @@ type T interface {
 	// Slice returns the elements of the vector or matrix as slice.
 	Slice() []float32
 
-	// Get returns one element of the vector or matrix.
-	Get(row, col int) float32
+	// Get returns one element of the vector or matrix (column-major: col, row).
+	Get(col, row int) float32
 
 	// IsZero checks if all elements of the vector or matrix are zero.
 	IsZero() bool

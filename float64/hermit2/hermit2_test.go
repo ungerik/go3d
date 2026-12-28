@@ -220,3 +220,86 @@ func TestLengthFunctionMatchesMethod(t *testing.T) {
 		}
 	}
 }
+
+func TestTangentDerivative(t *testing.T) {
+	herm := T{
+		A: PointTangent{Point: vec2.T{0.5, -1.0}, Tangent: vec2.T{2.0, 1.5}},
+		B: PointTangent{Point: vec2.T{3.5, 2.0}, Tangent: vec2.T{-1.0, 2.5}},
+	}
+
+	if got := herm.Tangent(0); !got.PracticallyEquals(&herm.A.Tangent, EPSILON) {
+		t.Errorf("Tangent(0) = %v, want A.Tangent %v", got, herm.A.Tangent)
+	}
+	if got := herm.Tangent(1); !got.PracticallyEquals(&herm.B.Tangent, EPSILON) {
+		t.Errorf("Tangent(1) = %v, want B.Tangent %v", got, herm.B.Tangent)
+	}
+
+	const h = 1e-6
+	for _, u := range []float64{0, 0.25, 0.5, 0.75, 1.0} {
+		got := herm.Tangent(u)
+		pPlus := herm.Point(u + h)
+		pMinus := herm.Point(u - h)
+		fd := vec2.Sub(&pPlus, &pMinus)
+		fd.Scale(1 / (2 * h))
+		if !got.PracticallyEquals(&fd, 1e-5) {
+			t.Errorf("Tangent(%v) = %v, finite-diff = %v", u, got, fd)
+		}
+	}
+}
+
+func TestLengthAccuracy(t *testing.T) {
+	curved := T{
+		A: PointTangent{Point: vec2.T{0, 0}, Tangent: vec2.T{2, 3}},
+		B: PointTangent{Point: vec2.T{3, 1}, Tangent: vec2.T{1, -2}},
+	}
+
+	// t <= 0 must return 0.
+	if got := curved.Length(0); got != 0 {
+		t.Errorf("Length(0) = %v, want 0", got)
+	}
+	if got := curved.Length(-0.5); got != 0 {
+		t.Errorf("Length(-0.5) = %v, want 0", got)
+	}
+
+	// Straight line exact length and translation invariance.
+	line := T{
+		A: PointTangent{Point: vec2.T{0, 0}, Tangent: vec2.T{3, 4}},
+		B: PointTangent{Point: vec2.T{3, 4}, Tangent: vec2.T{3, 4}},
+	}
+	if got := line.Length(1); math.Abs(got-5) > 1e-12 {
+		t.Errorf("straight line Length(1) = %v, want 5", got)
+	}
+	if got := line.Length(0.5); math.Abs(got-2.5) > 1e-12 {
+		t.Errorf("straight line Length(0.5) = %v, want 2.5", got)
+	}
+	offset := vec2.T{100, -50}
+	shifted := T{
+		A: PointTangent{Point: vec2.Add(&line.A.Point, &offset), Tangent: line.A.Tangent},
+		B: PointTangent{Point: vec2.Add(&line.B.Point, &offset), Tangent: line.B.Tangent},
+	}
+	if math.Abs(shifted.Length(1)-line.Length(1)) > 1e-12 {
+		t.Errorf("Length not translation-invariant: shifted=%v, orig=%v", shifted.Length(1), line.Length(1))
+	}
+
+	// Monotonicity and agreement with high-resolution polyline integration.
+	prev := -1.0
+	const steps = 2000
+	for _, u := range []float64{0.25, 0.5, 0.75, 1.0} {
+		got := curved.Length(u)
+		if got <= prev {
+			t.Errorf("Length not strictly increasing at t=%v: %v <= %v", u, got, prev)
+		}
+		prev = got
+
+		var poly float64
+		p0 := curved.Point(0)
+		for i := 1; i <= steps; i++ {
+			p1 := curved.Point(u * float64(i) / steps)
+			poly += math.Hypot(p1[0]-p0[0], p1[1]-p0[1])
+			p0 = p1
+		}
+		if math.Abs(got-poly) > 1e-4 {
+			t.Errorf("Length(%v) = %v, polyline = %v", u, got, poly)
+		}
+	}
+}

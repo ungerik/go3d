@@ -41,7 +41,7 @@ func (bez *T) Tangent(t float64) vec2.T {
 	return Tangent(&bez.P0, &bez.P1, &bez.P2, t)
 }
 
-// Length returns the length of a quadratic bezier spline from A.Point to t (0,1).
+// Length returns the length of a quadratic bezier spline from P0 to t (0,1).
 func (bez *T) Length(t float64) float64 {
 	return Length(&bez.P0, &bez.P1, &bez.P2, t)
 }
@@ -85,11 +85,11 @@ func Tangent(p0, p1, p2 *vec2.T, t float64) vec2.T {
 	return result
 }
 
-// Length returns the length of a quadratic bezier spline from p0 to t (0,1).
-//
-// Note that although this calculation is accurate at t=0, 0.5, and 1 due
-// to the nature of quadratic curves, it is an approximation for other values of t.
+// Length returns the exact arc length of a quadratic bezier spline from p0 to t (0,1).
 func Length(p0, p1, p2 *vec2.T, t float64) float64 {
+	if t <= 0 {
+		return 0
+	}
 	ax := p0[0] - 2*p1[0] + p2[0]
 	ay := p0[1] - 2*p1[1] + p2[1]
 	bx := 2*p1[0] - 2*p0[0]
@@ -99,11 +99,38 @@ func Length(p0, p1, p2 *vec2.T, t float64) float64 {
 	b := 4 * (ax*bx + ay*by)
 	c := bx*bx + by*by
 
-	abc := 2 * math.Sqrt(a+b+c)
-	a2 := math.Sqrt(a)
-	a32 := 2 * a * a2
-	c2 := 2 * math.Sqrt(c)
-	ba := b / a2
+	if a == 0 {
+		return t * math.Sqrt(c)
+	}
 
-	return t * (a32*abc + a2*b*(abc-c2) + (4*c*a-b*b)*math.Log((2*a2+ba+abc)/(ba+c2))) / (4 * a32)
+	sa := math.Sqrt(a)
+	disc := 4*a*c - b*b
+	if disc <= 1e-12*a*c {
+		// Collinear control points: ||B'(u)|| = sqrt(a) * |u - u0|
+		u0 := -b / (2 * a)
+		if u0 > 0 && u0 < t {
+			return sa * (0.5*u0*u0 + 0.5*(t-u0)*(t-u0))
+		}
+		return sa * math.Abs(0.5*t*t-u0*t)
+	}
+
+	st := math.Sqrt(a*t*t + b*t + c)
+	s0 := math.Sqrt(c)
+	bt := 2*a*t + b
+
+	term1 := (bt*st - b*s0) / (4 * a)
+
+	var argT, arg0 float64
+	if bt >= 0 {
+		argT = 2*sa*st + bt
+	} else {
+		argT = disc / (2*sa*st - bt)
+	}
+	if b >= 0 {
+		arg0 = 2*sa*s0 + b
+	} else {
+		arg0 = disc / (2*sa*s0 - b)
+	}
+	term2 := (disc / (8 * a * sa)) * math.Log(argT/arg0)
+	return term1 + term2
 }
