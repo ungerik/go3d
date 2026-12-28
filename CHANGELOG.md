@@ -1,5 +1,6 @@
-<!-- ship-request: {"version": "v1.0.0"} -->
-## Unreleased (ungerik/go-1.26-cleanup)
+# Changelog
+
+## [v1.0.0] - 2026-12-28
 
 First tagged release of `go3d`.
 
